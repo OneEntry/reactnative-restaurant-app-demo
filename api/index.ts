@@ -1,0 +1,30 @@
+import {RTKApi} from '@/api/methods/RTKApi';
+import {AuthRTKApi} from '@/api/methods/AuthRTKApi';
+
+export const {
+  useGetBlockByMarkerQuery,
+  useGetMenuQuery,
+  useLazyGetBlockByMarkerQuery,
+  useLazyGetMeQuery,
+  useGetProductsByPageUrlQuery,
+  useGetProductByIdQuery,
+  useGenerateOTPMutation,
+  useActivateMeMutation,
+  useGetProductsByIdsQuery,
+  useSignInMutation,
+  useLogOutMutation,
+  useGetAuthProvidersQuery,
+  useGetFormByMarkerQuery,
+  useGetSingleAttributeInSetByMarkerQuery,
+  useGetAccountsQuery,
+  useLazyGetPaymentSessionByIdQuery,
+  useGetUserOrdersQuery,
+  useLazyGetProductsByIdsQuery,
+  useGetPageQuery,
+  useLazyGetOrderByIDQuery,
+  useGetProductsQuery,
+  useGetPageByIdQuery,
+  useGetAttributesByMarkerQuery,
+  useGetPagesByUrlsQuery,
+  useGetNestedPagesQuery,
+} = RTKApi && AuthRTKApi;
