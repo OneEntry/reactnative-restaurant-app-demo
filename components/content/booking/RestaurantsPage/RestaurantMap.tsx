@@ -38,10 +38,10 @@ const RestaurantMap: React.FC<Props> = ({selected}) => {
         }
         return null;
       })}
-      {selected && selected?.attributeValues?.lat?.value && selected?.attributeValues?.long?.value && (
+      {selected && !!selected?.attributeValues?.lat?.value && !!selected?.attributeValues?.long?.value ? (
         <Marker
           coordinate={{latitude: Number(selected?.attributeValues?.lat?.value) || 0, longitude: Number(selected?.attributeValues?.long?.value) || 0}}
-        />)}
+        />) : null}
     </MapView>
   );
 };

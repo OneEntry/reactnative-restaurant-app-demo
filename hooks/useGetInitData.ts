@@ -32,10 +32,20 @@ const UseGetInitData = () => {
         }
     }, [bookingMenu]);
 
-    if (deliveryMenuError || staticDataError || bookingMenuError) {
-        // @ts-ignore
-        throw new Error(deliveryMenuError || staticDataError || bookingMenuError);
-    }
+    // Do NOT throw on RTK errors here — this hook lives inside RootLayoutNav
+    // which is wrapped by <Try catch={GlobalError}>. A synchronous throw would
+    // unmount the entire subtree (including AuthProvider), wiping session state
+    // mid-signIn and re-triggering the mount effect with a stale/bad response.
+    useEffect(() => {
+        if (deliveryMenuError || staticDataError || bookingMenuError) {
+            console.warn('[useGetInitData] RTK error (logged, not thrown):', {
+                deliveryMenuError,
+                staticDataError,
+                bookingMenuError,
+            });
+        }
+    }, [deliveryMenuError, staticDataError, bookingMenuError]);
+
   return {
         isLoading
   };

@@ -3,7 +3,7 @@ import {FlashList} from '@shopify/flash-list';
 import ProductCard from '@/components/shared/ProductCard';
 import {useGetBlockByMarkerQuery, useGetProductsByPageUrlQuery} from '@/api';
 import {ActivityIndicator, View} from 'react-native';
-import {IProductEntity} from 'oneentry/dist/products/productsInterfaces';
+import {IProductsEntity} from 'oneentry/dist/products/productsInterfaces';
 import {Paragraph} from '@/components/shared/Paragraph';
 import {useAppDispatch} from '@/state/hooks';
 import {setPrices} from '@/state/reducers/catalogParamsSlice';
@@ -34,7 +34,7 @@ const BlockOfProducts: React.FC<Props> = ({marker, background}) => {
        <Paragraph color={'primary'} weight={'500'} size={18}>
         {data?.localizeInfos?.title}
       </Paragraph>
-      <FlashList<IProductEntity>
+      <FlashList<IProductsEntity>
         data={data?.similarProducts?.items || []}
         keyExtractor={item => item.id.toString()}
         renderItem={({item, index}) => (
@@ -43,7 +43,6 @@ const BlockOfProducts: React.FC<Props> = ({marker, background}) => {
         numColumns={2}
         scrollEnabled={false}
         showsVerticalScrollIndicator={false}
-        estimatedItemSize={230}
         onEndReached={loadMore}
         onEndReachedThreshold={0.5}
         contentContainerStyle={{paddingBottom: 16}}

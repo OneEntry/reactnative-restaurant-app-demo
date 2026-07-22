@@ -16,10 +16,15 @@ const GoBackButton: React.FC<Props> = ({
   color,
 }) => {
   const onPress = () => {
+    // `canGoBack()` looks at the current Stack only — the root screen of a
+    // group layout (e.g. `menu` inside `(delivery)/_layout`) reports false,
+    // even though the user came from the top-level Index screen. When there's
+    // nowhere to go inside this stack, jump to Index (`/`) so the back arrow
+    // actually leaves the current section instead of re-mounting the same one.
     if (router.canGoBack()) {
       router.back();
     } else {
-      router.replace('/(delivery)/menu');
+      router.replace('/' as any);
     }
   };
 

@@ -96,13 +96,36 @@ export const AuthRTKApi = RTKApi.injectEndpoints({
           );
 
           if (isError(result)) {
-            throw new Error(result?.message);
+            // Preserve OE's full error envelope (status/message/attributeErrors)
+            // so the UI can surface a real diagnosis instead of the generic
+            // "Failed to send code" fallback — the most common cause is an
+            // event marker that isn't configured in OE admin → Events, which
+            // OE reports here rather than silently failing.
+            const err = result as unknown as {
+              statusCode?: number; message?: string;
+            };
+            throw Object.assign(new Error(err?.message || 'OE returned an error envelope'), {
+              statusCode: err?.statusCode,
+              raw: result,
+            });
           }
 
           return {data: true};
         } catch (e: any) {
-          console.warn('e', e);
-          return {error: e.message};
+          console.warn('generateOTP failed', e);
+          return {
+            error: {
+              // Shape matches what OTPInput.tsx already inspects (top-level
+              // `message` plus a nested `data.message`), so both readers hit
+              // the actual OE message instead of falling to the "Failed to
+              // send code" static.
+              message: e?.message ?? String(e ?? 'Failed to send code'),
+              data: {
+                message: e?.message ?? String(e ?? 'Failed to send code'),
+                statusCode: e?.statusCode,
+              },
+            },
+          };
         }
       },
     }),
@@ -140,6 +163,7 @@ export const AuthRTKApi = RTKApi.injectEndpoints({
           const result = await api.AuthProvider.changePassword(
             marker,
             identifier,
+            'otp',
             1,
             code,
             password,

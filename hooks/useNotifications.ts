@@ -7,72 +7,58 @@ import {registerForPushNotificationsAsync} from '@/utils/registerForPushNotifica
 /**
  * A custom hook for managing push notifications in the application.
  *
- * @returns {{
- *   token: string, // The FCM push token used for sending notifications.
- * }} An object containing the Expo push token and the latest notification.
+ * @returns {{ token: string }} FCM push token used for sending notifications.
  */
-const useNotifications = (): {
-  token: string; // The FCM push token used for sending notifications.
-} => {
+const useNotifications = (): {token: string} => {
   const [expoPushToken, setExpoPushToken] = useState('');
-  const [shouldSchedule, setShouldSchedule] = useState(true);
+  // Simple throttle so foreground notifications don't fire more than once per 5s.
+  const shouldScheduleRef = useRef<boolean>(true);
 
-  const notificationListener = useRef<Notifications.EventSubscription>();
-  const responseListener = useRef<Notifications.EventSubscription>();
+  const notificationListener = useRef<Notifications.EventSubscription | null>(null);
+  const responseListener = useRef<Notifications.EventSubscription | null>(null);
 
+  // Register once on mount. Re-registering on every state change would ask the OS
+  // for a fresh token and re-invoke the FCM upload effect in AuthContext.
   useEffect(() => {
-    // Register the device for push notifications and retrieve the push token for Firebase.
-    registerForPushNotificationsAsync().then(
-      token => token && setExpoPushToken(token),
-    );
-
+    registerForPushNotificationsAsync().then(token => {
+      if (token) setExpoPushToken(token);
+    });
     if (Platform.OS === 'android') {
       Notifications.getNotificationChannelsAsync().then();
     }
+  }, []);
 
-    /**
-     * Adds a listener for incoming notifications.
-     *
-     * Note: When the app is open, notifications do not appear as system alerts.
-     * Instead, they are routed to this listener. It is our responsibility
-     * to handle how the notification should be displayed. In this case,
-     * we schedule the notification manually to ensure it is shown to the user.
-     */
-    notificationListener.current =
-      Notifications.addNotificationReceivedListener(async notification => {
-        if (shouldSchedule) {
-          await Notifications.scheduleNotificationAsync({
-            content: {
-              title: notification.request.content.title,
-              body: notification.request.content.body,
-            },
-            trigger: {
-              type: SchedulableTriggerInputTypes.TIME_INTERVAL,
-              repeats: false,
-              seconds: 1,
-            },
-          });
-
-          setShouldSchedule(false);
-
-          setTimeout(() => setShouldSchedule(true), 5000);
-        }
+  // Attach listeners once on mount too — otherwise the throttle inside would
+  // detach/reattach as state toggles.
+  useEffect(() => {
+    notificationListener.current = Notifications.addNotificationReceivedListener(async notification => {
+      if (!shouldScheduleRef.current) return;
+      shouldScheduleRef.current = false;
+      await Notifications.scheduleNotificationAsync({
+        content: {
+          title: notification.request.content.title,
+          body: notification.request.content.body,
+        },
+        trigger: {
+          type: SchedulableTriggerInputTypes.TIME_INTERVAL,
+          repeats: false,
+          seconds: 1,
+        },
       });
+      setTimeout(() => {
+        shouldScheduleRef.current = true;
+      }, 5000);
+    });
 
-    responseListener.current =
-      Notifications.addNotificationResponseReceivedListener(response => {});
+    responseListener.current = Notifications.addNotificationResponseReceivedListener(() => {});
 
     return () => {
-      notificationListener.current &&
-      Notifications.removeNotificationSubscription(notificationListener.current);
-      responseListener.current &&
-      Notifications.removeNotificationSubscription(responseListener.current);
+      notificationListener.current?.remove();
+      responseListener.current?.remove();
     };
-  }, [shouldSchedule]);
+  }, []);
 
-  return {
-    token: expoPushToken,
-  };
+  return {token: expoPushToken};
 };
 
 export default useNotifications;

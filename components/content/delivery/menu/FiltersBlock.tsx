@@ -4,7 +4,7 @@ import {ImageBackground, TouchableOpacity, View} from 'react-native';
 import Search from '@/components/content/delivery/menu/Search';
 import CustomImage from '@/components/shared/CustomImage';
 import {showModal} from '@/components/shared/GlobalModalPortal';
-import {useGetBlockByMarkerQuery} from '@/api';
+import {useGetNestedPagesQuery} from '@/api';
 import {IFilterParams} from 'oneentry/dist/products/productsInterfaces';
 import {useAppDispatch, useAppSelector} from '@/state/hooks';
 import {addFilter, removeFilter} from '@/state/reducers/catalogParamsSlice';
@@ -13,7 +13,9 @@ import FiltersModalContent from '@/components/content/delivery/FiltersModal/Filt
 type Props = {};
 
 const FiltersBlock: React.FC<Props> = ({}) => {
-  const {data, isLoading} = useGetBlockByMarkerQuery({marker: 'catalog_badges'});
+  // Source of truth for quick chips is the `menu` page tree (soups, main-courses, ...), not the
+  // legacy `catalog_badges` block which only exposed Fish/Meat.
+  const {data, isLoading} = useGetNestedPagesQuery({url: 'menu'});
   const {filters: catalogFilters} = useAppSelector(state => state.catalogParamsReducer);
   const [filters, setFilters] = React.useState<IFilterParams[]>([]);
   const [active, setActive] = React.useState<number | undefined>();
@@ -22,21 +24,22 @@ const FiltersBlock: React.FC<Props> = ({}) => {
   const dispatch = useAppDispatch();
 
   useEffect(() => {
-    const json = data?.attributeValues?.json;
-    if (json) {
-      const prepareBadges: BadgeListData[] = [];
-
-      const items: IFilterParams[] = Object.entries(json.value).map(([key, value], index: number) => {
-        prepareBadges.push({
-          title: key,
-          value: index,
-        })
-        return value as IFilterParams;
-      });
-
-      setFilters(items);
-      setBadges(prepareBadges);
-    }
+    if (!data?.length) return;
+    const sorted = [...data].sort((a, b) => (a.position ?? 0) - (b.position ?? 0));
+    const prepareBadges: BadgeListData[] = [];
+    const items: IFilterParams[] = sorted.map((page, index) => {
+      const title = (page?.localizeInfos?.title as string | undefined) ?? page?.pageUrl ?? '';
+      prepareBadges.push({title, value: index});
+      return {
+        attributeMarker: 'price',
+        conditionMarker: 'exs',
+        conditionValue: null,
+        pageUrls: [page?.pageUrl].filter(Boolean) as string[],
+        isNested: false,
+      } as unknown as IFilterParams;
+    });
+    setFilters(items);
+    setBadges(prepareBadges);
   }, [data]);
 
   const onFiltersOpen = () => {
@@ -50,8 +53,9 @@ const FiltersBlock: React.FC<Props> = ({}) => {
         return;
       };
 
+      const activeUrl = activeFromRedux?.pageUrls?.[0];
       const index = filters.findIndex(
-        f => f?.conditionValue === activeFromRedux?.conditionValue,
+        f => activeUrl != null && f?.pageUrls?.[0] === activeUrl,
       );
 
       if (index !== -1) {

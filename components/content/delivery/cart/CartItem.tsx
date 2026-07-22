@@ -1,6 +1,6 @@
 import React from 'react';
 import {TouchableOpacity, View} from 'react-native';
-import {IProductEntity} from 'oneentry/dist/products/productsInterfaces';
+import {IProductsEntity} from 'oneentry/dist/products/productsInterfaces';
 import CustomImage from '@/components/shared/CustomImage';
 import {Paragraph} from '@/components/shared/Paragraph';
 import {useAppDispatch} from '@/state/hooks';
@@ -11,9 +11,10 @@ import {
 } from '@/state/reducers/userStateSlice';
 import {Counter} from '@/components/shared/Counter';
 import Price from '@/components/shared/Price';
+import {getImageDownloadLink, getNumberAttr, getStringAttr} from '@/utils/attrs';
 
 type Props = {
-  product?: IProductEntity;
+  product?: IProductsEntity;
   initialCount?: number;
 };
 
@@ -43,7 +44,7 @@ const CartItem: React.FC<Props> = ({product, initialCount}) => {
   };
 
   if (!product?.attributeValues) {
-    return;
+    return null;
   }
 
   return (
@@ -52,20 +53,26 @@ const CartItem: React.FC<Props> = ({product, initialCount}) => {
         <CustomImage
           width={70}
           height={70}
-          source={product?.attributeValues?.cover?.value?.downloadLink}
+          source={getImageDownloadLink(product, 'images')}
         />
       </View>
       <View className={'justify-between py-1 h-[70px] flex-1'}>
         <Paragraph size={14} weight={'400'} color={'white'}>
-          {product?.attributeValues?.name?.value}
+          {getStringAttr(product, 'dish_name')}
         </Paragraph>
         <View className={'flex-row items-center gap-3'}>
-          <Paragraph size={14} weight={'400'} color={'primary'}>
-            {product?.attributeValues?.weight?.value}g
-          </Paragraph>
+          {(() => {
+            // `weight` is an integer attribute — string helper returned "" and left a bare `g` unit.
+            const w = getNumberAttr(product, 'weight');
+            return w !== undefined ? (
+              <Paragraph size={14} weight={'400'} color={'primary'}>
+                {w}g
+              </Paragraph>
+            ) : null;
+          })()}
           <Price
             price={product?.price || 0}
-            currency={product?.attributeValues?.currency?.value}
+            currency={getStringAttr(product, 'currency')}
             size={20}
             weight={'500'}
             color={'white'}

@@ -52,14 +52,16 @@ const DatePicker: React.FC<Props> = ({available, onChange}) => {
         <View className={'w-full h-14 bg-black rounded-md'} />
       </View>
       <Picker
-        itemStyle={{width: layoutWidth / 2}}
+        // On iOS `Picker.Item#color` is ignored — the wheel item color must be
+        // set via the parent `Picker`'s `itemStyle`. Without this the white
+        // labels stay default-black and disappear against the dark highlight bar.
+        itemStyle={{width: layoutWidth / 2, color: Colors.white}}
         selectedValue={dateValue}
         onValueChange={action}>
         {Object.entries(available).map(([dateIso, value], index) => {
           return (
             <Picker.Item
               color={Colors.white}
-
               style={{backgroundColor: Colors.dark}}
               key={index + 'd'}
               label={formatDate(dateIso)}
@@ -69,7 +71,7 @@ const DatePicker: React.FC<Props> = ({available, onChange}) => {
         })}
       </Picker>
       <Picker
-        itemStyle={{width: layoutWidth / 2}}
+        itemStyle={{width: layoutWidth / 2, color: Colors.white}}
         selectedValue={timeValue}
         onValueChange={value => {
           setTimeValue(value);

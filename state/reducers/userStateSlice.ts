@@ -82,8 +82,11 @@ const userStateSlice = createSlice({
      * @function clearCart
      * @param {UserState} state - The current state of the user's state slice.
      */
-    clearCart: (state) => {
-      state.cart = [];
+    clearCart: {
+      reducer: (state: UserState) => {
+        state.cart = [];
+      },
+      prepare: () => ({payload: undefined}),
     },
     /**
      * Decreases the quantity of a product in the cart by 1.
@@ -121,15 +124,10 @@ const userStateSlice = createSlice({
      */
     toggleFavorite: (state, action: PayloadAction<number>) => {
       const index = state.favorites.indexOf(action.payload);
-      state.favorites=[]
       if (index === -1) {
         state.favorites.push(action.payload);
       } else {
-        if (state.favorites.length === 1) {
-          state.favorites = [];
-        } else {
-          state.favorites.splice(index, 1);
-        }
+        state.favorites.splice(index, 1);
       }
     },
     /**
@@ -140,39 +138,35 @@ const userStateSlice = createSlice({
      * @param {PayloadAction<Partial<UserState>>} action - The action payload containing partial user state data.
      */
     initializeUserState: (state, action: PayloadAction<Partial<UserState>>) => {
-      if (state.isUser) {
-        return ;
-      }
+      // Server is the source of truth for cart/favorites — merge server data
+      // with any guest-added local items that aren't on the server yet, so
+      // a shopper who added things while logged-out doesn't lose them on login.
       const incomingCart = action.payload?.cart || [];
       const incomingFavorites = action.payload?.favorites || [];
       const incomingViewed = action.payload?.viewed || {};
-      // Добавляем selected: true если отсутствует
+
       const normalizedCart = incomingCart.map(item => ({
         ...item,
         selected: item.selected ?? true,
       }));
 
-      const mergedCart = normalizedCart.concat(state.cart);
-      const mergedFavorites = incomingFavorites.concat(state.favorites);
+      // Server items first — local items are appended only if not already in
+      // the server list. Prevents guest-cart from clobbering the authoritative
+      // server state on repeated hydration.
+      const serverIds = new Set(normalizedCart.map(i => i.id));
+      const localOnly = state.cart.filter(i => !serverIds.has(i.id));
+      const mergedCart = [...normalizedCart, ...localOnly];
 
-      const uniqueCart = Array.from(
-        mergedCart
-          .reduce((acc, item) => {
-            if (!acc.has(item.id)) {
-              acc.set(item.id, item);
-            }
-            return acc;
-          }, new Map())
-          .values(),
-      );
-
-      const normalizedViewed = {...incomingViewed, ...state.viewed};
+      const serverFavSet = new Set(incomingFavorites);
+      const localFavOnly = state.favorites.filter(id => !serverFavSet.has(id));
+      const mergedFavorites = [...incomingFavorites, ...localFavOnly];
 
       return {
         favorites: mergedFavorites,
-        cart: uniqueCart,
-        viewed: normalizedViewed,
+        cart: mergedCart,
+        viewed: {...incomingViewed, ...state.viewed},
         isUser: true,
+        cartLength: mergedCart.length,
       };
     },
     /**
@@ -181,11 +175,12 @@ const userStateSlice = createSlice({
      * @function resetUserState
      * @param {UserState} state - The current state of the user's state slice.
      */
-    resetUserState: (state) => {
-      return {
+    resetUserState: {
+      reducer: (_state: UserState) => ({
         ...initialState,
         isUser: false,
-      };
+      }),
+      prepare: () => ({payload: undefined}),
     },
     setCartTotal: (state, action: PayloadAction<number>) => {
       state.cartTotal = action.payload;

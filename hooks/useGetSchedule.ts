@@ -1,6 +1,5 @@
-import {useCallback, useMemo} from 'react';
+import {useEffect, useMemo} from 'react';
 import dayjs, {Dayjs} from 'dayjs';
-import {useFocusEffect} from '@react-navigation/native';
 import {useGetSingleAttributeInSetByMarkerQuery} from '@/api';
 
 /**
@@ -14,17 +13,18 @@ const isMatch = (currentDate: Dayjs, interval: any, exclude?: boolean) => {
   const current = dayjs(currentDate);
   const intervalDate = dayjs(interval.dateISO);
 
-  // Check month if not recurring every month
-  if (!interval.inEveryMonth) {
+  // Any recurrence flag implies indefinite recurrence — a weekly / monthly
+  // schedule shouldn't stop just because the year rolled over.
+  const anyRecurrence = interval.inEveryWeek || interval.inEveryMonth || interval.inEveryYear;
+
+  if (!interval.inEveryMonth && !interval.inEveryWeek) {
     if (current.month() !== intervalDate.month()) return false;
   }
 
-  // Check year if not recurring every year
-  if (!interval.inEveryYear) {
+  if (!interval.inEveryYear && !anyRecurrence) {
     if (current.year() !== intervalDate.year()) return false;
   }
 
-  // Check day of week if recurring weekly, otherwise check day of month
   if (interval.inEveryWeek) {
     if (current.day() !== intervalDate.day()) return false;
   } else {
@@ -74,14 +74,14 @@ const useGetSchedule = ({set, attributeMarker}: Props): {available: Record<strin
 
     if (!schedule) {
       // No schedule data, return all days as available
-      return {available: []};
+      return {available: {}, fullyDisabledDates: []};
     }
     // @ts-ignore
     const intervals = schedule?.value[0]?.values;
 
     if (!intervals?.length) {
       // No intervals defined, return all days as available
-      return {available: []};
+      return {available: {}, fullyDisabledDates: []};
     }
 
     const available: Record<string, any> = {};
@@ -172,12 +172,11 @@ const useGetSchedule = ({set, attributeMarker}: Props): {available: Record<strin
     return {available, fullyDisabledDates};
   }, [schedule]);
 
-  useFocusEffect(
-    useCallback(() => {
-      refetch();
-      return;
-    }, []),
-  );
+  // Was `useFocusEffect` from react-navigation, but this hook is also used
+  // inside a modal (not a navigation screen), so we just refetch on mount.
+  useEffect(() => {
+    refetch();
+  }, []);
 
   return {
     available,

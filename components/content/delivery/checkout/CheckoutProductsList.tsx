@@ -23,7 +23,7 @@ const CheckoutProductsList: React.FC<Props> = ({}) => {
         0,
       );
       dispatch(setCartTotal(cartTotal));
-      dispatch(setCurrency(data[0]?.attributeValues?.currency?.value));
+      dispatch(setCurrency((data[0]?.attributeValues?.currency?.value as string | undefined) ?? ''));
     }
   }, [data]);
 

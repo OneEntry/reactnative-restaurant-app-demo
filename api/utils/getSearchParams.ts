@@ -8,38 +8,28 @@ type SearchParams =
 }
 
 
+// Base filter: exclude service-only entries (they don't have a SKU) — mirrors next.js mirror app.
 const getSearchParams = (searchParams?: SearchParams) => {
-  const expandedFilters:
-    | Array<IFilterParams>
-    | undefined = [];
+  const expandedFilters: Array<IFilterParams> = [];
 
-  // check if product has SKU or this is service product
   const servicesFilter: IFilterParams = {
     attributeMarker: 'sku',
-    conditionMarker: 'nin',
+    conditionMarker: 'neq',
     conditionValue: null,
-    pageUrl: ['delivery_menu'],
-    isNested: true,
+    title: searchParams?.search || '',
+    isNested: false,
   };
 
-  if (searchParams?.search) {
-    servicesFilter.title = searchParams?.search;
-  } else {
-    delete servicesFilter.title;
+  if (searchParams?.available) {
+    servicesFilter.statusMarker = 'in_stock';
   }
 
   expandedFilters.push(servicesFilter);
 
-  if (searchParams?.available) {
-    // @ts-ignore
-    expandedFilters.push({statusMarker: 'in_stock'});
-  }
-
   if (searchParams?.filters?.length) {
-    return expandedFilters?.concat(searchParams?.filters);
-  } else {
-    return expandedFilters;
+    return expandedFilters.concat(searchParams.filters);
   }
+  return expandedFilters;
 };
 
 export default getSearchParams;

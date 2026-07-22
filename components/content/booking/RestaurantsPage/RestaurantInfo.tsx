@@ -5,7 +5,6 @@ import {addUniqueRestaurants, selectRestaurantById} from '@/state/reducers/resta
 import {useAppDispatch, useAppSelector} from '@/state/hooks';
 import Carousel, {ICarouselInstance, Pagination} from 'react-native-reanimated-carousel';
 import {layoutWidth, screenWidth} from '@/constants/sizes';
-import Review from '@/components/content/delivery/product/Review';
 import {Colors} from '@/constants/Colors';
 import {useSharedValue} from 'react-native-reanimated';
 import CustomImage from '@/components/shared/CustomImage';
@@ -29,12 +28,21 @@ const RestaurantInfo: React.FC<Props> = ({selectedRestaurant}) => {
 
   const onPressPagination = (index: number) => {
     ref.current?.scrollTo({
-      count: index - progress.value,
+      count: index - progress.get(),
       animated: true,
     });
   };
 
   const restaurantData = selected || data?.[0];
+
+  type Photo = {downloadLink: string};
+  type DescriptionItem = {plainValue?: string; htmlValue?: string};
+  type ComfortItem = {title: string; extended?: {value?: {downloadLink?: string}}};
+
+  const photos = (restaurantData?.attributeValues?.photos?.value as Photo[] | undefined) ?? [];
+  const description = (restaurantData?.attributeValues?.description?.value as DescriptionItem[] | undefined) ?? [];
+  const comforts = (restaurantData?.attributeValues?.comforts?.value as ComfortItem[] | undefined) ?? [];
+  const phone = (restaurantData?.attributeValues?.phone?.value as string | undefined) ?? '';
 
   return (
     <View>
@@ -43,14 +51,14 @@ const RestaurantInfo: React.FC<Props> = ({selectedRestaurant}) => {
           ref={ref}
           width={screenWidth}
           height={280 + top}
-          data={restaurantData?.attributeValues?.photos?.value || []}
+          data={photos}
           onProgressChange={progress}
-          renderItem={({item, index}) => <CustomImage width={screenWidth} height={280 + top} source={item?.downloadLink} />}
+          renderItem={({item}) => <CustomImage width={screenWidth} height={280 + top} source={item?.downloadLink} />}
         />
 
         <Pagination.Basic
           progress={progress}
-          data={restaurantData?.attributeValues?.photos?.value || []}
+          data={photos}
           dotStyle={{backgroundColor: 'rgba(255,255,255,1)', borderRadius: 50}}
           activeDotStyle={{backgroundColor: Colors.primary, borderRadius: 50}}
           containerStyle={{gap: 5}}
@@ -62,10 +70,10 @@ const RestaurantInfo: React.FC<Props> = ({selectedRestaurant}) => {
           {restaurantData?.localizeInfos?.title}
         </Paragraph>
         <Paragraph style={{textAlign: 'justify'}} size={16} weight={'400'}>
-          {restaurantData?.attributeValues?.description?.value[0]?.plainValue}
+          {description[0]?.plainValue}
         </Paragraph>
         <View className={'flex-row justify-between w-full'}>
-          {restaurantData?.attributeValues?.comforts?.value?.slice(0, 3)?.map((item, index) => (
+          {comforts.slice(0, 3).map((item, index) => (
             <View key={index} className={'rounded-full border-sm border-primary items-center justify-center py-4 w-[100px] h-[100px] gap-1'}>
               <CustomImage width={75} height={41} source={item?.extended?.value?.downloadLink} />
               <Paragraph className={'text-center w-[75px]'} size={12} weight={'400'} color={'primary'}>{item?.title}</Paragraph>
@@ -74,7 +82,7 @@ const RestaurantInfo: React.FC<Props> = ({selectedRestaurant}) => {
         </View>
         <View className={'items-start justify-start w-full gap-4'}>
           <Paragraph size={20} weight={'500'} color={'white'}>{info_text}</Paragraph>
-          <Paragraph size={16} weight={'400'} color={'white'}>Contact phone: {restaurantData?.attributeValues?.phone?.value}</Paragraph>
+          <Paragraph size={16} weight={'400'} color={'white'}>Contact phone: {phone}</Paragraph>
           <RestaurantMap selected={selected} />
         </View>
       </View>

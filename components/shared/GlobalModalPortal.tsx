@@ -28,7 +28,7 @@ export default function GlobalModalPortal() {
   setModalContent = _setModalContent;
   const dispatch = useAppDispatch();
 
-  const handleSheetChanges = useCallback((_, index: number) => {
+  const handleSheetChanges = useCallback((_from: number, index: number) => {
     dispatch(changeBottomSheetSnap(index));
   }, []);
 

@@ -8,7 +8,7 @@ import {hideModal, showModal} from '@/components/shared/GlobalModalPortal';
 import {Colors} from '@/constants/Colors';
 import CustomImage from '@/components/shared/CustomImage';
 import {useAppDispatch, useAppSelector} from '@/state/hooks';
-import {router} from 'expo-router';
+import {router, usePathname} from 'expo-router';
 import {useAuth} from '@/state/contexts/AuthContext';
 import {Paragraph} from '@/components/shared/Paragraph';
 import AppButton from '@/components/shared/AppButton';
@@ -18,6 +18,7 @@ import Animated, {runOnJS, runOnUI, useAnimatedStyle, useSharedValue, withTiming
 import * as Haptics from 'expo-haptics';
 import BookingOrdersContent from '@/components/content/booking/BookingOrdersContent';
 import {addRedirectTo} from '@/state/reducers/systemContentSlice';
+import {findFirstImageDownloadLink, getImageDownloadLink} from '@/utils/attrs';
 
 const {width} = Dimensions.get('screen');
 const height = 76;
@@ -56,6 +57,20 @@ const CustomTabBar = ({isBooking}: {isBooking?: boolean}) => {
   const cartItems = useAppSelector(state => state.userStateReducer.cartLength);
   const {user, logOut} = useAuth();
   const dispatch = useAppDispatch();
+  const pathname = usePathname();
+
+  // Skip navigation when the target route matches the current pathname —
+  // otherwise expo-router pushes the same screen onto the stack again, which
+  // remounts it (bad for scroll position and any in-flight state).
+  //
+  // expo-router's `usePathname()` strips group segments (e.g. `/menu`, not
+  // `/(delivery)/menu`), so we strip them from the target too before compare.
+  const stripGroups = (p: string) => p.replace(/\/\([^)]+\)/g, '') || '/';
+  const goIfNew = (target: string, method: 'push' | 'navigate' = 'push') => {
+    if (stripGroups(pathname || '') === stripGroups(target)) return;
+    if (method === 'navigate') router.navigate(target as any);
+    else router.push(target as any);
+  };
 
   const scale = useSharedValue(1);
 
@@ -77,25 +92,27 @@ const CustomTabBar = ({isBooking}: {isBooking?: boolean}) => {
   const onPress = (page?: string) => {
     switch (page) {
       case 'restaurants':
-        router.navigate('/(booking)/restaurants');
+        goIfNew('/(booking)/restaurants', 'navigate');
         break;
       case 'cart':
         if (!user) {
-          router.push('/(auth)');
-          dispatch(addRedirectTo('/(delivery)/cart'));
+          goIfNew('/(auth)');
+          // Landing target after auth is always the flow's home screen,
+          // regardless of which specific tab prompted the login.
+          dispatch(addRedirectTo('/(delivery)/menu'));
 
           break;
         }
-        router.push('/(delivery)/cart');
+        goIfNew('/(delivery)/cart');
         break;
 
       case 'menu':
-        router.push('/(delivery)/menu');
+        goIfNew('/(delivery)/menu');
         break;
       case 'booking_orders':
         if (!user) {
-          router.navigate('/(auth)');
-          dispatch(addRedirectTo('/(booking)'));
+          goIfNew('/(auth)', 'navigate');
+          dispatch(addRedirectTo('/(booking)/restaurants'));
 
           break;
         }
@@ -103,23 +120,25 @@ const CustomTabBar = ({isBooking}: {isBooking?: boolean}) => {
         break;
       case 'bookings':
         if (!user) {
-          router.navigate('/(auth)');
-          dispatch(addRedirectTo('/(booking)/create_booking'));
+          goIfNew('/(auth)', 'navigate');
+          dispatch(addRedirectTo('/(booking)/restaurants'));
 
           break;
         }
-        router.push('/(booking)/create_booking');
+        goIfNew('/(booking)/create_booking');
         break;
       case 'profile':
         if (!user) {
-          router.navigate('/(auth)');
+          goIfNew('/(auth)', 'navigate');
+          // Profile is available from both flows; pick the current one via `isBooking`.
+          dispatch(addRedirectTo(isBooking ? '/(booking)/restaurants' : '/(delivery)/menu'));
           break;
         }
         showModal(<ProfileModalContent />);
         break;
       case 'orders':
         if (!user) {
-          router.navigate('/(auth)');
+          goIfNew('/(auth)', 'navigate');
           dispatch(addRedirectTo('/(delivery)/menu'));
 
           break;
@@ -127,11 +146,11 @@ const CustomTabBar = ({isBooking}: {isBooking?: boolean}) => {
         showModal(<OrdersModal />);
         break;
       case 'go_to_delivery':
-          router.push('/(delivery)/menu');
-          break;
+        goIfNew('/(delivery)/menu');
+        break;
       case 'go_to_booking':
-          router.push('/(booking)/restaurants');
-          break;
+        goIfNew('/(booking)/restaurants');
+        break;
       default:
         showModal(
           <ImageBackground
@@ -149,11 +168,20 @@ const CustomTabBar = ({isBooking}: {isBooking?: boolean}) => {
     <View className={'z-50'}>
       <TabBarBackground />
       <View
-        className={
-          'absolute flex-row bottom-[30px] w-screen items-end justify-center'
-        }>
+        // Explicit width + left:0 instead of `w-screen`: nativewind on iOS
+        // sometimes fails to resolve `w-screen` for absolutely-positioned
+        // views, which collapses the row to content-width and drops the
+        // leftmost tab off-screen.
+        style={{position: 'absolute', bottom: 30, left: 0, right: 0, width}}
+        className={'flex-row items-end justify-center'}>
         {menu?.map((route, index) => {
           const isFocused = false;
+          const iconSource = findFirstImageDownloadLink(route);
+          const menuTitle =
+            (route as any)?.localizeInfos?.menuTitle ||
+            (route as any)?.localizeInfos?.title ||
+            route?.pageUrl ||
+            '';
 
           if (index === 2) {
             return (
@@ -165,20 +193,26 @@ const CustomTabBar = ({isBooking}: {isBooking?: boolean}) => {
                     : onPress(route?.pageUrl || '')
                 }
                 className={`${isBottomSheetOpen ? 'border-sm border-white' : 'bg-primary'} mb-2 items-center justify-center rounded-full w-[46px] h-[46px] mx-6`}>
-                <CustomImage
-                  color={isFocused ? Colors.primary : undefined}
-                  height={isBottomSheetOpen ? 14 : 24}
-                  width={isBottomSheetOpen ? 14 : 24}
-                  rounded={false}
-                  className={'rounded-none'}
-                  contentFit={'contain'}
-                  source={
-                    isBottomSheetOpen
-                      ? require('../../assets/images/x.svg')
-                      : route?.attributeValues?.menu_icon?.value?.downloadLink
-                  }
-                />
-                {!isBooking && cartLength && !isBottomSheetOpen && (
+                {isBottomSheetOpen || iconSource ? (
+                  <CustomImage
+                    color={isFocused ? Colors.primary : undefined}
+                    height={isBottomSheetOpen ? 14 : 24}
+                    width={isBottomSheetOpen ? 14 : 24}
+                    rounded={false}
+                    className={'rounded-none'}
+                    contentFit={'contain'}
+                    source={
+                      isBottomSheetOpen
+                        ? require('../../assets/images/x.svg')
+                        : iconSource
+                    }
+                  />
+                ) : (
+                  <Paragraph size={10} weight={'500'} color={'white'}>
+                    {String(menuTitle).slice(0, 4).toUpperCase()}
+                  </Paragraph>
+                )}
+                {!isBooking && cartLength > 0 && !isBottomSheetOpen && (
                   <Animated.View
                     style={animatedStyle}
                     className={
@@ -200,15 +234,21 @@ const CustomTabBar = ({isBooking}: {isBooking?: boolean}) => {
                 onPress(route.pageUrl as string);
               }}
               className={'flex-1 items-center justify-center'}>
-              <CustomImage
-                color={isFocused ? Colors.primary : undefined}
-                height={24}
-                width={24}
-                rounded={false}
-                className={'rounded-none'}
-                contentFit={'contain'}
-                source={route?.attributeValues?.menu_icon?.value?.downloadLink}
-              />
+              {iconSource ? (
+                <CustomImage
+                  color={isFocused ? Colors.primary : undefined}
+                  height={24}
+                  width={24}
+                  rounded={false}
+                  className={'rounded-none'}
+                  contentFit={'contain'}
+                  source={iconSource}
+                />
+              ) : (
+                <Paragraph size={10} weight={'500'} color={'primary'}>
+                  {String(menuTitle).slice(0, 10)}
+                </Paragraph>
+              )}
             </HapticTab>
           );
         })}

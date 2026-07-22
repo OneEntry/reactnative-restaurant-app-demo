@@ -1,4 +1,4 @@
-import { createSlice } from '@reduxjs/toolkit';
+import { createSlice, PayloadAction } from '@reduxjs/toolkit';
 
 export interface OrderState {
   delivery_address: string;
@@ -41,8 +41,11 @@ const orderSlice = createSlice({
     setCurrency(state, action: { payload: string }) {
       state.currency = action.payload;
     },
-    clearOrder(state) {
-      state = initialState;
+    clearOrder: {
+      reducer: (state: OrderState) => {
+        Object.assign(state, initialState);
+      },
+      prepare: () => ({payload: undefined}),
     },
     setCustomField(state, action: { payload: { key: string; value: string } }) {
       state[action.payload.key] = action.payload.value;

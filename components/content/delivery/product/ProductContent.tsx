@@ -22,8 +22,8 @@ const ProductContent: React.FC<Props> = ({}) => {
   }
   return (
     <View>
-      <ProductInfo attributes={data?.attributeValues} id={data?.id} />
-      <DishReviews />
+      <ProductInfo product={data} />
+      <DishReviews productId={data?.id} />
       <View className={'mt-5'}>
         {data?.blocks?.includes('similar_dishes') && (
           <BlockOfProducts marker={'similar_dishes'} />

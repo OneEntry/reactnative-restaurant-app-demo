@@ -5,9 +5,8 @@ import {IAttributes, IError} from 'oneentry/dist/base/utils';
 import {IMenusEntity} from 'oneentry/dist/menus/menusInterfaces';
 import {
   IFilterParams,
-  IProductEntity,
   IProductsEntity,
-  IProductsQuery,
+  IProductsQueryBase,
   IProductsResponse,
 } from 'oneentry/dist/products/productsInterfaces';
 import {IUserEntity} from 'oneentry/dist/users/usersInterfaces';
@@ -22,9 +21,50 @@ import {
   IOrdersByMarkerEntity,
 } from 'oneentry/dist/orders/ordersInterfaces';
 import {IPagesEntity} from 'oneentry/dist/pages/pagesInterfaces';
+import {
+  IFormByMarkerDataEntity,
+  IFormsByMarkerDataEntity,
+} from 'oneentry/dist/forms-data/formsDataInterfaces';
+import {IContentFilter} from 'oneentry/dist/filters/filtersInterfaces';
 import getSearchParams from '@/api/utils/getSearchParams';
+import {rawJsonFetch} from '@/api/utils/rawJsonFetch';
 import {Alert} from 'react-native';
 import {isError} from '../utils/isError';
+
+/**
+ * ProductReview — normalised review record for the product page carousel.
+ * Backend source: OneEntry FormsData for form marker `review_form` (moduleFormConfig id 2),
+ * filtered by `entityIdentifier=<productId>` and `status=approved`.
+ */
+export type ProductReview = {
+  id: number;
+  author: string;
+  date: string;
+  rating: number;
+  text: string;
+};
+
+const readFormField = (item: IFormByMarkerDataEntity, marker: string): unknown => {
+  const fields = item.formData as unknown as Array<{marker?: unknown; value?: unknown}>;
+  return fields?.find(f => f.marker === marker)?.value;
+};
+
+const readPlainText = (value: unknown): string => {
+  if (Array.isArray(value)) {
+    const first = value[0] as {plainValue?: unknown} | undefined;
+    return typeof first?.plainValue === 'string' ? first.plainValue : '';
+  }
+  return typeof value === 'string' ? value : '';
+};
+
+const readNumber = (value: unknown): number => {
+  if (typeof value === 'number') return value;
+  if (typeof value === 'string') {
+    const n = Number(value);
+    return Number.isFinite(n) ? n : 0;
+  }
+  return 0;
+};
 
 export const RTKApi = createApi({
   reducerPath: 'api',
@@ -40,7 +80,22 @@ export const RTKApi = createApi({
             throw new Error(result?.message);
           }
 
-          return {data: result};
+          // The `menus/marker/*` endpoint returns pages with empty `attributeValues`,
+          // so we hydrate each page individually to expose `menu_icon` for the tab bar.
+          const enrichedPages = await Promise.all(
+            (result.pages ?? []).map(async page => {
+              if (!page?.pageUrl) return page;
+              try {
+                const full = await api.Pages.getPageByUrl(page.pageUrl);
+                if (isError(full)) return page;
+                return {...page, attributeValues: (full as any).attributeValues ?? {}};
+              } catch {
+                return page;
+              }
+            }),
+          );
+
+          return {data: {...result, pages: enrichedPages}};
         } catch (e: any) {
           console.warn('=>(RTKApi.ts:28) e', e);
           return {error: e.message};
@@ -75,30 +130,78 @@ export const RTKApi = createApi({
           if (!limit || (!search && !filters?.length)) {
             return {data: []};
           }
-          const body = getSearchParams({search, filters});
 
-          let result: IError | IProductsResponse;
-
-          if (pageUrl) {
-            result = await api.Products.getProductsByPageUrl(
-              pageUrl,
-              body,
-              undefined,
-              {
-                offset,
-                limit,
+          const runQuery = async (paramList: IFilterParams[]) => {
+            if (pageUrl) {
+              return api.Products.getProductsByPageUrl(pageUrl, paramList, undefined, {
+                offset: 0,
+                limit: offset + limit,
                 sortOrder,
                 sortKey,
-                statusMarker: available ? 'in_stock' : undefined,
-              },
+              });
+            }
+            return api.Products.getProducts(paramList, 'en_US', {
+              offset: 0,
+              limit: offset + limit,
+              sortOrder,
+              sortKey,
+            });
+          };
+
+          // Group multi-select chips of the same attribute (e.g. `filter`) into an OR set:
+          // OneEntry treats multiple IFilterParams as AND, so we fan out one request per value
+          // and merge results deduped by id — mirrors the strategy in nextjs-restaurant.
+          const byMarker = new Map<string, IFilterParams[]>();
+          for (const f of filters ?? []) {
+            const list = byMarker.get(f.attributeMarker) ?? [];
+            list.push(f);
+            byMarker.set(f.attributeMarker, list);
+          }
+          const expansionMarker = [...byMarker.entries()].find(([, v]) => v.length > 1)?.[0];
+
+          if (expansionMarker) {
+            const expansionValues = byMarker.get(expansionMarker)!;
+            const otherFilters = (filters ?? []).filter(f => f.attributeMarker !== expansionMarker);
+            const results = await Promise.all(
+              expansionValues.map(async singleFilter => {
+                const body = getSearchParams({
+                  search,
+                  filters: [...otherFilters, singleFilter],
+                  available,
+                });
+                const r = await runQuery(body);
+                if (isError(r)) return [] as IProductsEntity[];
+                return (r as IProductsResponse).items ?? [];
+              }),
             );
-          } else {
-            result = await api.Products.getProducts(body, 'en_US', {
-              sortOrder: sortOrder,
-              sortKey: sortKey,
+            const seen = new Set<number>();
+            const merged: IProductsEntity[] = [];
+            for (const items of results) {
+              for (const item of items) {
+                if (!item.isVisible || seen.has(item.id)) continue;
+                seen.add(item.id);
+                merged.push(item);
+              }
+            }
+            return {data: merged.slice(offset, offset + limit)};
+          }
+
+          const body = getSearchParams({search, filters, available});
+
+          let result: IError | IProductsResponse;
+          if (pageUrl) {
+            result = await api.Products.getProductsByPageUrl(pageUrl, body, undefined, {
               offset,
               limit,
-              statusMarker: available ? 'in_stock' : undefined,
+              sortOrder,
+              sortKey,
+            });
+          } else {
+            result = await api.Products.getProducts(body, 'en_US', {
+              offset,
+              limit,
+              sortOrder,
+              sortKey,
             });
           }
 
@@ -106,10 +209,7 @@ export const RTKApi = createApi({
             throw new Error(result?.message);
           }
 
-          const products = (result as IProductsResponse)?.items?.filter(res => {
-            return res.isVisible;
-          });
-
+          const products = (result as IProductsResponse)?.items?.filter(res => res.isVisible);
           return {data: products};
         } catch (e: any) {
           return {error: e.message};
@@ -129,7 +229,19 @@ export const RTKApi = createApi({
             throw new Error(result?.message);
           }
 
-          return {data: result};
+          // SDK sometimes returns an empty object when its JSON.parse chokes
+          // on the RN response body — fall back to a raw fetch that strips
+          // any leading junk, otherwise the confirmation screen stays blank.
+          if (result && typeof result === 'object' && (result as any).id) {
+            return {data: result};
+          }
+          const raw = await rawJsonFetch(
+            `/api/content/orders-storage/marker/${marker}/orders/${id}?langCode=en_US`,
+          );
+          if (raw && typeof raw === 'object' && raw.id) {
+            return {data: raw as IOrderByMarkerEntity};
+          }
+          throw new Error('Order not found');
         } catch (e: any) {
           console.warn('=>(RTKApi.ts:121) e', e);
           return {error: e.message};
@@ -199,8 +311,8 @@ export const RTKApi = createApi({
     }),
 
     getProductsByPageUrl: build.query<
-      IProductEntity[],
-      {pageUrl: string; filters?: IFilterParams[]; query?: IProductsQuery}
+      IProductsEntity[],
+      {pageUrl: string; filters?: IFilterParams[]; query?: IProductsQueryBase}
     >({
       queryFn: async ({pageUrl, filters, query}) => {
         try {
@@ -222,7 +334,7 @@ export const RTKApi = createApi({
       },
     }),
 
-    getProductById: build.query<IProductEntity, {id: number}>({
+    getProductById: build.query<IProductsEntity, {id: number}>({
       queryFn: async ({id}) => {
         try {
           const result = await api.Products.getProductById(id);
@@ -231,24 +343,20 @@ export const RTKApi = createApi({
             throw new Error(result?.message);
           }
 
-          return {data: result as IProductEntity};
+          return {data: result as IProductsEntity};
         } catch (e: any) {
           return {error: e.message};
         }
       },
     }),
 
-    getProductsByIds: build.query<IProductEntity[], {ids: number[]}>({
+    getProductsByIds: build.query<IProductsEntity[], {ids: number[]}>({
       queryFn: async ({ids}) => {
+        if (!ids?.length) return {data: []};
         try {
-          // @ts-ignore
-          const result = await api.Products.getProductsByIds(ids);
-
-          if (isError(result)) {
-            throw new Error(result?.message);
-          }
-
-          return {data: result as IProductEntity[]};
+          const result = await api.Products.getProductsByIds(ids.join(','));
+          if (isError(result)) throw new Error(result?.message);
+          return {data: (Array.isArray(result) ? result : []) as IProductsEntity[]};
         } catch (e: any) {
           return {error: e.message};
         }
@@ -324,10 +432,12 @@ export const RTKApi = createApi({
       },
     }),
 
-    getPaymentSessionById: build.query<ISessionEntity, {id?: number | string}>({
+    getPaymentSessionById: build.query<ISessionEntity, {id?: number}>({
       queryFn: async ({id}) => {
         try {
-          // @ts-ignore
+          if (id === undefined) {
+            return {data: undefined};
+          }
           const result = await api.Payments.getSessionById(id);
           if (isError(result)) {
             throw new Error(result?.message);
@@ -350,7 +460,9 @@ export const RTKApi = createApi({
 
           return {data: result as IOrdersByMarkerEntity};
         } catch (e: any) {
-          Alert.alert(e?.message?.toString());
+          // Let the caller decide how to react (useAuthErrorHandler kicks the
+          // user to sign-in on `jwt expired`; other callers can show a retry).
+          // Alert.alert here would spam a modal on every re-render.
           return {error: e.message};
         }
       },
@@ -368,7 +480,24 @@ export const RTKApi = createApi({
           if (isError(result)) {
             throw new Error(result?.message);
           }
-          return {data: (result as IAttributesSetsEntity[]) || {}};
+          // SDK sometimes fails to JSON-parse the response body from RN
+          // (BOM / leading control chars) and quietly returns an empty
+          // object; also some deployments wrap the array as {items:[...]}.
+          // Fall back to a raw fetch so the real payload still gets through.
+          const asItems = (v: any): any[] | null => {
+            if (Array.isArray(v)) return v;
+            if (v && Array.isArray(v.items)) return v.items;
+            return null;
+          };
+          const sdkArr = asItems(result);
+          if (sdkArr) {
+            return {data: sdkArr as unknown as IAttributesSetsEntity[]};
+          }
+          const raw = await rawJsonFetch(
+            `/api/content/attributes-sets/${setMarker}/attributes?langCode=en_US`,
+          );
+          const rawArr = asItems(raw);
+          return {data: (rawArr as unknown as IAttributesSetsEntity[]) ?? []};
         } catch (e: any) {
           return {error: e.message};
         }
@@ -393,6 +522,99 @@ export const RTKApi = createApi({
           }
 
           return {data: result as IPagesEntity[]};
+        } catch (e: any) {
+          return {error: e.message};
+        }
+      },
+    }),
+
+    /**
+     * getProductReviews — approved reviews for a product from OneEntry FormsData.
+     * Marker `review_form` and formModuleConfigId 2 are declared on the product
+     * entity under `moduleFormConfigs` and were confirmed by inspecting the live
+     * backend response (product entity carries `moduleFormConfigs[0].id === 2`).
+     */
+    postProductReview: build.mutation<
+      boolean,
+      {productId: number; rating: number; text: string}
+    >({
+      queryFn: async ({productId, rating, text}) => {
+        try {
+          // `review_text` is stored as a rich-text body. Verified against the
+          // live API:
+          //   - `value` MUST be an array of ITextValue entries (400 otherwise:
+          //     "formData's marker 'review_text' value must be an array").
+          //   - Each entry may contain only ONE of htmlValue/plainValue/mdValue
+          //     (400 otherwise: "Only one of htmlValue, plainValue or mdValue
+          //     can be provided") — approved reviews on the CMS use plainValue.
+          const result = await api.FormData.postFormsData({
+            formIdentifier: 'review_form',
+            formModuleConfigId: 2,
+            moduleEntityIdentifier: String(productId),
+            status: 'sent',
+            formData: [
+              {marker: 'review_rating', type: 'integer', value: rating},
+              {marker: 'review_text', type: 'text', value: [{plainValue: text}]},
+            ],
+          } as any);
+          if (isError(result)) throw new Error(result?.message);
+          return {data: true};
+        } catch (e: any) {
+          return {error: e.message};
+        }
+      },
+    }),
+
+    getProductReviews: build.query<ProductReview[], {productId: number}>({
+      queryFn: async ({productId}) => {
+        try {
+          const result = await api.FormData.getFormsDataByMarker(
+            'review_form',
+            2,
+            {
+              entityIdentifier: productId,
+              userIdentifier: '',
+              status: ['approved'],
+              dateFrom: '',
+              dateTo: '',
+            },
+            1,
+            'en_US',
+            0,
+            50,
+          );
+
+          if (isError(result)) {
+            throw new Error(result?.message);
+          }
+
+          const items = (result as IFormsByMarkerDataEntity).items ?? [];
+          const reviews = items
+            .filter(item => item.parentId == null)
+            .map<ProductReview>(item => ({
+              id: item.id,
+              author: item.userIdentifier?.trim() || 'Anonymous',
+              date: item.time ? new Date(item.time).toLocaleDateString('en-US') : '',
+              rating: readNumber(readFormField(item, 'review_rating')),
+              text: readPlainText(readFormField(item, 'review_text')),
+            }))
+            .sort((a, b) => b.id - a.id);
+
+          return {data: reviews};
+        } catch (e: any) {
+          return {error: e.message};
+        }
+      },
+    }),
+
+    getFilterByMarker: build.query<IContentFilter, {marker: string; langCode?: string}>({
+      queryFn: async ({marker, langCode}) => {
+        try {
+          const result = await api.Filters.getFilterByMarker(marker, langCode);
+          if (isError(result)) {
+            throw new Error(result?.message);
+          }
+          return {data: result as IContentFilter};
         } catch (e: any) {
           return {error: e.message};
         }

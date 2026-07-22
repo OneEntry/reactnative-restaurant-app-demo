@@ -27,4 +27,8 @@ export const {
   useGetAttributesByMarkerQuery,
   useGetPagesByUrlsQuery,
   useGetNestedPagesQuery,
+  useGetProductReviewsQuery,
+  useGetFilterByMarkerQuery,
+  useResetPasswordMutation,
+  usePostProductReviewMutation,
 } = RTKApi && AuthRTKApi;

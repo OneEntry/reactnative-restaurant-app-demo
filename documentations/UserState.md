@@ -47,10 +47,15 @@ To ensure that changes in the local state are reflected on the server look at **
 
 ### How It Works:
 1. The [useSyncUserState] hook is called inside the **[AuthContext]** which is the user authentication context.
-2. Whenever there is a change in the Redux state (e.g., adding/removing favorites or modifying the cart), 
-the hook triggers an API call via **[useSyncUserState]** hook to update the user's state on the server.
-3. This ensures that the local state and the server state are always in sync.
+2. On login the hook is *seeded* with the current server-side favorites and cart. Until that seed happens, local writes are not pushed — this prevents a cold-start with a stale MMKV cache from overwriting good server data.
+3. **Wishlist** changes are pushed as a per-item **diff**: only newly added items are sent through `addWishlistItem` and newly removed items through `removeWishlistItem`. Requests are queued serially so a rapid `add X → remove X` cannot arrive on the server in the wrong order. This means concurrent changes from other clients (e.g. the web) are no longer clobbered.
+4. **Cart** is still pushed as a full `setCart({items})`, but only when the snapshot actually changes. After a successful `createOrder` the cart is also cleared on the server explicitly, so the next login won't merge stale items back into Redux.
+5. The **MMKV cache** mirrors the latest local state on every Redux change and is used as a fallback source of truth only when the server GET fails during hydration.
+
+### Auth error recovery
+If any user-scoped RTK query rejects with a session-expired signature (`jwt expired`, `unauthorized`, …), the [useAuthErrorHandler] hook clears the local session and routes the user to `/(auth)/sign_in`. Attach it in the screens that call user-scoped queries (e.g. `OrdersModal`) so the app never sits in a broken state with a dead token.
 
 [useSyncUserState]: ../hooks/useSyncUserState.ts
 [userStateSlice]: ../state/reducers/userStateSlice.ts
 [AuthContext]: ../state/contexts/AuthContext.tsx
+[useAuthErrorHandler]: ../hooks/useAuthErrorHandler.ts

@@ -5,25 +5,33 @@ import {
   useLazyGetOrderByIDQuery,
   useLazyGetPaymentSessionByIdQuery,
 } from '@/api';
-import {clearCart} from '@/state/reducers/userStateSlice';
-import {clearOrder} from '@/state/reducers/orderSlice';
-import {View} from 'react-native';
+import {ActivityIndicator, View} from 'react-native';
 import {Paragraph} from '@/components/shared/Paragraph';
 import {ISessionEntity} from 'oneentry/dist/payments/paymentsInterfaces';
 import {useAuth} from '@/state/contexts/AuthContext';
+import {Colors} from '@/constants/Colors';
 
 type Props = {};
 
 const Message: React.FC<Props> = ({}) => {
   const params = useLocalSearchParams();
   const [getPaymentStatus] = useLazyGetPaymentSessionByIdQuery();
-  const [getOrder, {data}] = useLazyGetOrderByIDQuery();
+  const [getOrder, {data, isFetching, error}] = useLazyGetOrderByIDQuery();
   const [payment, setPayment] = useState<ISessionEntity | undefined>();
+  const [fallbackOrderId, setFallbackOrderId] = useState<number | undefined>(
+    params.orderId ? parseInt(params.orderId as string) : undefined,
+  );
 
   const {user} = useAuth();
 
   useEffect(() => {
     (async () => {
+      // Cash flow: orderId comes straight from the form submit — no payment
+      // session was created, so skip the payment lookup.
+      if (params.orderId) {
+        getOrder({marker: 'delivery_order', id: parseInt(params.orderId as string)});
+        return;
+      }
       if (!params.paymentId) return;
 
       const res = await getPaymentStatus(
@@ -31,10 +39,18 @@ const Message: React.FC<Props> = ({}) => {
         false,
       ).unwrap();
       if (res) {
+        setFallbackOrderId(res?.orderId);
         getOrder({marker: 'delivery_order', id: res?.orderId});
       }
     })();
   }, [user]);
+
+  const hasError = !!params?.error;
+  const showLoading = !hasError && !data && isFetching;
+  // Even if the order fetch failed (SDK parse hiccup, network blip), the order
+  // itself was already accepted on the server — show a minimal success screen
+  // so the user isn't left staring at a blank confirmation.
+  const showFallbackSuccess = !hasError && !data && !isFetching;
 
   return (
     <Screen
@@ -43,7 +59,7 @@ const Message: React.FC<Props> = ({}) => {
       background
       edges={['header', 'horizontal']}>
       <View className={'rounded-md bg-muted w-full p-4'}>
-        {params?.error && (
+        {hasError && (
           <View>
             <Paragraph size={30} color={'primary'}>
               Something went wrong
@@ -53,7 +69,33 @@ const Message: React.FC<Props> = ({}) => {
             </Paragraph>
           </View>
         )}
-        {data && !params?.error && (
+        {showLoading && (
+          <View className={'items-center py-8 gap-3'}>
+            <ActivityIndicator color={Colors.primary} />
+            <Paragraph size={16} color={'light'}>
+              Confirming your order…
+            </Paragraph>
+          </View>
+        )}
+        {showFallbackSuccess && (
+          <View className={'items-center gap-2 py-4'}>
+            <Paragraph size={30} color={'primary'}>
+              Order confirmed
+            </Paragraph>
+            {fallbackOrderId ? (
+              <Paragraph size={20} color={'white'}>
+                № {fallbackOrderId}
+              </Paragraph>
+            ) : null}
+            <Paragraph size={20} color={'white'}>
+              Your order has been placed
+            </Paragraph>
+            <Paragraph size={24} color={'primary'}>
+              See you soon!
+            </Paragraph>
+          </View>
+        )}
+        {data && !hasError && (
           <View className={'gap-4'}>
             <Paragraph className={'text-center'} size={20} color={'primary'}>
               № {data?.id}

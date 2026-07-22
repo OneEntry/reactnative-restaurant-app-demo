@@ -1,5 +1,5 @@
 import {createSlice, PayloadAction} from "@reduxjs/toolkit";
-import {IProductEntity} from 'oneentry/dist/products/productsInterfaces';
+import {IProductsEntity} from 'oneentry/dist/products/productsInterfaces';
 
 type ContentType = {
     restaurants_logo?: string;
@@ -9,7 +9,7 @@ type ContentType = {
 
 type initialStateType = {
     content: ContentType;
-    systemProducts?: Record<string, IProductEntity>;
+    systemProducts?: Record<string, IProductsEntity>;
     redirectTo?: string;
 };
 
@@ -22,8 +22,11 @@ const SystemContentSlice = createSlice({
     initialState,
     reducers: {
         addStaticContent(state, action: PayloadAction<any[]>) {
-            const attributes = action.payload.reduce((obj: Record<string, any>, item) => {
-                obj[item.marker] = item?.localizeInfos?.value;
+            // OneEntry attribute-set items expose text as `initialValue` (raw) or `localizeInfos.title`.
+            // Guard against non-array payload — SDK/RTK can hand us `{}` or `null` when validation fails.
+            const items = Array.isArray(action.payload) ? action.payload : [];
+            const attributes = items.reduce((obj: Record<string, any>, item) => {
+                obj[item.marker] = item?.initialValue ?? item?.localizeInfos?.title ?? item?.localizeInfos?.value;
                 return obj;
             }, {});
 
@@ -33,8 +36,9 @@ const SystemContentSlice = createSlice({
             }
         },
 
-        addSystemProducts(state, action: PayloadAction<IProductEntity[]>) {
-            state.systemProducts = action.payload.reduce((obj: Record<string, IProductEntity>, item) => {
+        addSystemProducts(state, action: PayloadAction<IProductsEntity[]>) {
+            const items = Array.isArray(action.payload) ? action.payload : [];
+            state.systemProducts = items.reduce((obj: Record<string, IProductsEntity>, item) => {
                 obj[item.templateIdentifier || item.id] = item;
                 return obj;
             }, {});

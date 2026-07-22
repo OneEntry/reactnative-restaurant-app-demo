@@ -9,7 +9,7 @@ type Props = {
   onConfirmBooking: () => void;
 }
 
-const CreateBookingButton: React.FC<Props> = ({disabled, isLoading, onConfirmOrder}) => {
+const CreateBookingButton: React.FC<Props> = ({disabled, isLoading, onConfirmBooking}) => {
   const {apply_text, empty_cart_text} = useAppSelector(
     state => state.systemContentReducer.content,
   );
@@ -21,7 +21,7 @@ const CreateBookingButton: React.FC<Props> = ({disabled, isLoading, onConfirmOrd
         className={'mt-1'}
         disabled={disabled}
         title={apply_text}
-        onPress={onConfirmOrder}
+        onPress={onConfirmBooking}
       />
     </View>
   );

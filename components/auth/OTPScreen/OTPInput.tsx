@@ -31,17 +31,27 @@ const OTPInput: React.FC<Props> = ({value, setValue}) => {
   );
 
   const onResend = async () => {
+    // Match the event to the current OTP flow so the backend picks the right
+    // notification template. Backend event markers are configured in OneEntry
+    // admin → Events: `reset_otp` (Change Password) for password reset and
+    // `generate_otp` (Send Code) for registration/activation.
+    const event = params.event === 'reset_otp' ? 'reset_otp' : 'generate_otp';
     await generateOTP({
-      marker: 'email',
+      marker: (params.method as string) || 'email',
       identifier: (params.identifier as string) || '',
-      event: 'generate_otp',
+      event,
     });
   };
 
   useEffect(() => {
-    if (error) {
-      Alert.alert(error.toString());
-    }
+    if (!error) return;
+    const anyErr = error as {message?: unknown; data?: {message?: unknown}};
+    const msg = typeof anyErr?.message === 'string'
+      ? anyErr.message
+      : typeof anyErr?.data?.message === 'string'
+        ? (anyErr.data.message as string)
+        : 'Failed to send code';
+    Alert.alert(msg);
   }, [error]);
 
   useEffect(() => {

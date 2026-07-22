@@ -5,9 +5,7 @@ type Props = {
 }
 
 const PaymentMethodsList: React.FC<Props> = ({}) => {
-  return(
-
-  );
+  return null;
 };
 
 export default PaymentMethodsList;

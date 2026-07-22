@@ -7,7 +7,7 @@ import ScrollView = Animated.ScrollView;
 import {useGetPageQuery, useGetProductsQuery} from '@/api';
 import {Colors} from '@/constants/Colors';
 import {useAppSelector} from '@/state/hooks';
-import {IProductEntity} from 'oneentry/dist/products/productsInterfaces';
+import {IProductsEntity} from 'oneentry/dist/products/productsInterfaces';
 import ProductCard from '@/components/shared/ProductCard';
 import {Paragraph} from '@/components/shared/Paragraph';
 import {FlashList} from '@shopify/flash-list';

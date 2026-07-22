@@ -1,31 +1,33 @@
 import React from 'react';
 import {View} from 'react-native';
 import {Paragraph} from '@/components/shared/Paragraph';
-import dayjs from 'dayjs';
 import Rating from '@/components/shared/Rating';
 import {Colors} from '@/constants/Colors';
+import type {ProductReview} from '@/api/methods/RTKApi';
 
-type Props = {};
+type Props = {
+  review: ProductReview;
+};
 
-const Review: React.FC<Props> = ({}) => {
+const Review: React.FC<Props> = ({review}) => {
   return (
     <View className={'gap-2'}>
       <View className={'flex-row items-center justify-between'}>
         <View className={'flex-row items-center gap-1'}>
-          <Rating color={Colors.primary} rating={4.4} shorten={false} />
+          <Rating color={Colors.primary} rating={review.rating} shorten={false} />
           <Paragraph size={15} color={'white'}>
-            Robert F.
+            {review.author}
           </Paragraph>
         </View>
         <Paragraph size={15} color={'white'}>
-          {dayjs().format('DD.MM.YYYY')}
+          {review.date}
         </Paragraph>
       </View>
-      <Paragraph size={14} color={'white'}>
-        The developers' and CMS users' vast, unique experience became the basis
-        of HeadlessCMS OneEntry. We know what the users want, so we took into
-        account the needs of business owners
-      </Paragraph>
+      {!!review.text && (
+        <Paragraph size={14} color={'white'}>
+          {review.text}
+        </Paragraph>
+      )}
     </View>
   );
 };

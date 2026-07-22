@@ -2,7 +2,6 @@ import React, {useState, useEffect} from 'react';
 import {
   View,
   TextInput,
-  FlatList,
   Text,
   TouchableOpacity,
   StyleSheet,
@@ -21,6 +20,7 @@ type Place = {
 
 type Props = {
   onSelect: (place: Place) => void;
+  onChangeText?: (text: string) => void;
   placeholder?: string;
   type?: 'normal' | 'compact';
   initialValue?: string;
@@ -29,6 +29,7 @@ type Props = {
 
 export const OsmAutocomplete = ({
   onSelect,
+  onChangeText,
   placeholder = 'Search for a place',
   type = 'compact',
   initialValue,
@@ -37,7 +38,7 @@ export const OsmAutocomplete = ({
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<Place[]>([]);
   const [loading, setLoading] = useState(false);
-  const [debounceTimeout, setDebounceTimeout] = useState<NodeJS.Timeout | null>(
+  const [debounceTimeout, setDebounceTimeout] = useState<ReturnType<typeof setTimeout> | null>(
     null,
   );
   const {address_text} = useAppSelector(
@@ -76,6 +77,12 @@ export const OsmAutocomplete = ({
     setQuery(place.display_name);
     setResults([]);
     onSelect(place);
+    onChangeText?.(place.display_name);
+  };
+
+  const handleChangeText = (text: string) => {
+    setQuery(text);
+    onChangeText?.(text);
   };
 
   return (
@@ -101,28 +108,28 @@ export const OsmAutocomplete = ({
       )}
       <TextInput
         value={query}
-        onChangeText={setQuery}
+        onChangeText={handleChangeText}
         placeholder={placeholder}
         style={ type === 'normal' ? styles.normal : styles.input}
         placeholderTextColor={Colors.mid}
       />
       {loading && <ActivityIndicator size="small" style={styles.loader} />}
-      <FlatList
-        data={results}
-        keyExtractor={(item, index) => index.toString()}
-        style={styles.list}
-        keyboardShouldPersistTaps="handled"
-        renderItem={({item}) => {
+      {/* Render suggestions as a plain View (max ~5 items) — using FlatList
+          triggered the "VirtualizedLists inside ScrollView" warning when the
+          autocomplete sat inside a BottomSheetScrollView (profile / address). */}
+      <View style={styles.list}>
+        {results.map((item, index) => {
           if (query === item.display_name) return null;
           return (
             <TouchableOpacity
+              key={index.toString()}
               onPress={() => handleSelect(item)}
               style={styles.item}>
               <Text>{item.display_name}</Text>
             </TouchableOpacity>
           );
-        }}
-      />
+        })}
+      </View>
     </View>
   );
 };

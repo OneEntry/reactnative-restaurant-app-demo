@@ -1,7 +1,10 @@
 import {IError} from 'oneentry/dist/base/utils';
 
-export function isError<T extends object>(data: T | IError): data is IError {
-    if ('statusCode' in data && data.statusCode >= 400 && 'message' in data) {
+export function isError<T>(data: T | IError | boolean | void): data is IError {
+    if (!data || typeof data !== 'object') {
+        return false;
+    }
+    if ('statusCode' in data && (data as IError).statusCode >= 400 && 'message' in data) {
         return true;
     }
 

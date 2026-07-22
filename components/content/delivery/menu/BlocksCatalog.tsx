@@ -1,4 +1,4 @@
-import React, {useEffect} from 'react';
+import React from 'react';
 import {useGetPageQuery} from '@/api';
 import BlockOfProducts from '@/components/shared/BlockOfProducts';
 import {Colors} from '@/constants/Colors';
@@ -20,7 +20,7 @@ const BlocksCatalog: React.FC<Props> = ({}) => {
 
   return (
     <ScrollView>
-      {data?.blocks?.map((item: string, index: number) => {
+      {(data?.blocks as string[] | undefined)?.map((item, index) => {
         if (item === 'actions_block') {
           return (
             <ActionsBlock

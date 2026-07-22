@@ -11,10 +11,10 @@ const TabBarContext = React.createContext({
 
 export const TabBarProvider: React.FC<Props> = ({children}) => {
   return(
-    <TabBarContext value={}>
+    <TabBarContext.Provider value={{}}>
         {children}
         <CustomTabBar />
-    </TabBarContext>
+    </TabBarContext.Provider>
   );
 };
 

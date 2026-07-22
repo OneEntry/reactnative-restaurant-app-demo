@@ -22,7 +22,7 @@ const PriceFilter: React.FC<Props> = ({title}) => {
           attributeMarker: 'price',
           conditionMarker: 'mth',
           conditionValue: Number(onlyNumbers),
-          pageUrl: ['menu'],
+          pageUrls: ['menu'],
           isNested: true,
         }, category: 'price_from_filter'}));
     } else {
@@ -36,7 +36,7 @@ const PriceFilter: React.FC<Props> = ({title}) => {
           attributeMarker: 'price',
           conditionMarker: 'lth',
           conditionValue: Number(onlyNumbers),
-          pageUrl: ['menu'],
+          pageUrls: ['menu'],
           isNested: true,
         }, category: 'price_to_filter'}));
     } else {

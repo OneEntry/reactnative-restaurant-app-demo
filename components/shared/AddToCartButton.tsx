@@ -4,10 +4,11 @@ import {Paragraph} from '@/components/shared/Paragraph';
 import AppButton from '@/components/shared/AppButton';
 import {addToCart} from '@/state/reducers/userStateSlice';
 import {useAppDispatch, useAppSelector} from '@/state/hooks';
-import {IProductEntity} from 'oneentry/dist/products/productsInterfaces';
+import {IProductsEntity} from 'oneentry/dist/products/productsInterfaces';
+import {getStringAttr} from '@/utils/attrs';
 
 type Props = {
-  product: IProductEntity;
+  product: IProductsEntity;
 };
 
 const AddToCartButton: React.FC<Props> = ({product}) => {
@@ -37,7 +38,7 @@ const AddToCartButton: React.FC<Props> = ({product}) => {
       type={'sm'}
       isInline
       color={'light'}>
-      {product?.attributeValues?.currency?.value} {product?.price}{' '}
+      {getStringAttr(product, 'currency')} {product?.price}{' '}
       <Paragraph color={'primary'}>{count && ` x${count}`}</Paragraph>
     </AppButton>
   );

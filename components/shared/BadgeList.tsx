@@ -15,7 +15,7 @@ type Props = {
   onSelectItem: (item: BadgeListData, index: number) => void;
   onDeselectItem?: (item: BadgeListData, index: number) => void;
   active?: number;
-  setActive: (index: number | undefined) => void;
+  setActive?: (index: number | undefined) => void;
 };
 
 const BadgeList: React.FC<Props> = ({
@@ -29,12 +29,12 @@ const BadgeList: React.FC<Props> = ({
 
   const onPress = (item: BadgeListData, index: number) => {
     if (active === index) {
-      setActive(undefined);
+      setActive?.(undefined);
       onDeselectItem && onDeselectItem(item, index);
       return;
     }
 
-    setActive(index);
+    setActive?.(index);
     onSelectItem(item, index);
   };
   return (

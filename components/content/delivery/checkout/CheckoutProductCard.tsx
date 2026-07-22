@@ -1,45 +1,41 @@
 import React from 'react';
-import {TouchableOpacity, View} from 'react-native';
-import {IProductEntity} from 'oneentry/dist/products/productsInterfaces';
-import {useAppDispatch} from '@/state/hooks';
-import {
-  addToCart,
-  decreaseQuantity,
-  removeFromCart,
-} from '@/state/reducers/userStateSlice';
+import {View} from 'react-native';
+import {IProductsEntity} from 'oneentry/dist/products/productsInterfaces';
 import CustomImage from '@/components/shared/CustomImage';
 import {Paragraph} from '@/components/shared/Paragraph';
 import Price from '@/components/shared/Price';
-import {Counter} from '@/components/shared/Counter';
+import {getImageDownloadLink, getNumberAttr, getStringAttr} from '@/utils/attrs';
 
 type Props = {
-  product?: IProductEntity;
+  product?: IProductsEntity;
   initialCount?: number;
 };
 
 const CheckoutProductCard: React.FC<Props> = ({product, initialCount}) => {
+  // `weight` is an `integer` attribute on the product entity — using getStringAttr returned "".
+  const weight = getNumberAttr(product, 'weight');
   return (
     <View className={'flex-row items-center gap-4 justify-between'}>
       <View>
         <CustomImage
           width={70}
           height={70}
-          source={product?.attributeValues?.cover?.value?.downloadLink}
+          source={getImageDownloadLink(product, 'images')}
         />
       </View>
       <View className={'justify-between py-1 h-[70px] flex-1'}>
         <Paragraph size={14} weight={'400'} color={'white'}>
-          {product?.attributeValues?.name?.value}
+          {getStringAttr(product, 'dish_name')}
         </Paragraph>
         <View className={'flex-row items-center gap-3'}>
-          {product?.attributeValues?.weight?.value &&
+          {weight !== undefined && (
             <Paragraph size={14} weight={'400'} color={'primary'}>
-              {product?.attributeValues?.weight?.value}g
+              {weight}g
             </Paragraph>
-          }
+          )}
           <Price
             price={product?.price || 0}
-            currency={product?.attributeValues?.currency?.value}
+            currency={getStringAttr(product, 'currency')}
             size={20}
             weight={'500'}
             color={'white'}

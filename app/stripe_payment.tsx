@@ -56,8 +56,8 @@ const StripePayment: React.FC<Props> = ({}) => {
         }
 
         setBought(true);
-        dispatch(clearCart());
-        dispatch(clearOrder());
+        dispatch((clearCart as any)());
+        dispatch((clearOrder as any)());
 
         if (params.isBooking) {
           return router.replace(
@@ -73,15 +73,15 @@ const StripePayment: React.FC<Props> = ({}) => {
 
   useFocusEffect(
     useCallback(() => {
-      if (params.isBooking && !params.id || !params.paymentUrl) {
-        return router.replace(
-          `/(booking)/restaurants`,
-        );
-      }
+      // If required WebView inputs are missing, bail out to the appropriate
+      // origin screen depending on the flow (booking vs delivery).
       if (!params.id || !params.paymentUrl) {
-        router.replace('/(delivery)/menu');
+        if (params.isBooking) {
+          return router.replace(`/(booking)/restaurants`);
+        }
+        return router.replace('/(delivery)/menu');
       }
-    }, [])
+    }, [params.id, params.paymentUrl, params.isBooking])
   );
 
   return (

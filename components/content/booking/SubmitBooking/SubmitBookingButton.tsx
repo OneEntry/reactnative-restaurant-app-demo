@@ -23,29 +23,35 @@ const SubmitBookingButton: React.FC<Props> = ({paymentMethod, productId}) => {
 
   const createSession = async (id: number) => {
     if (!id) {
-      return;
+      throw new Error('Missing order id');
     }
 
-    const {paymentUrl, id: sessionId} = await api.Payments.createSession(
-      id,
-      'session',
-    );
+    const session = await api.Payments.createSession(id, 'session');
 
-    if (paymentUrl) {
-      router.replace({
-        pathname: '/stripe_payment',
-        params: {
-          paymentUrl,
-          id: sessionId,
-          isBooking: true,
-        },
-      });
+    if (isError(session)) {
+      throw new Error(session?.message || 'Failed to create payment session');
     }
+
+    if (!session?.paymentUrl) {
+      throw new Error('Payment session has no paymentUrl');
+    }
+
+    router.replace({
+      pathname: '/stripe_payment',
+      params: {
+        paymentUrl: session.paymentUrl,
+        id: session.id,
+        isBooking: '1',
+      },
+    });
   };
 
   const handleSubmit = async () => {
     setIsLoading(true);
     try {
+      if (!productId) {
+        throw new Error('Booking product is not configured');
+      }
       // Send the order data to the OneEntry API
       const result = await api.Orders.createOrder('booking_order', {
         formData: JSON.parse(params.formData as string) as IOrdersFormData[],
@@ -54,7 +60,7 @@ const SubmitBookingButton: React.FC<Props> = ({paymentMethod, productId}) => {
         products: [
           {
             quantity: 1,
-            productId: 34,
+            productId,
           },
         ],
       });
@@ -65,11 +71,19 @@ const SubmitBookingButton: React.FC<Props> = ({paymentMethod, productId}) => {
 
       if (result?.paymentAccountIdentifier === 'stripe') {
         await createSession(result.id);
-        setIsLoading(false);
+      } else {
+        // Cash / any non-stripe method: booking is already created on the
+        // server — take the user straight to the confirmation screen so the
+        // button doesn't stay stuck in the loading state.
+        router.replace({
+          pathname: '/(booking)/message',
+          params: {orderId: String(result?.id ?? '')},
+        });
       }
     } catch (e: any) {
-      Alert.alert(e?.message?.toString());
+      Alert.alert(typeof e?.message === 'string' ? e.message : 'Failed to submit booking');
       console.error(e);
+    } finally {
       setIsLoading(false);
     }
   };

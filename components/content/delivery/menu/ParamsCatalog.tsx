@@ -1,7 +1,7 @@
 import React, {useEffect} from 'react';
 import {useGetProductsQuery} from '@/api';
 import {ActivityIndicator, View} from 'react-native';
-import {IProductEntity} from 'oneentry/dist/products/productsInterfaces';
+import {IProductsEntity} from 'oneentry/dist/products/productsInterfaces';
 import ProductCard from '@/components/shared/ProductCard';
 import {Paragraph} from '@/components/shared/Paragraph';
 import {FlashList} from '@shopify/flash-list';
@@ -17,7 +17,7 @@ const ParamsCatalog: React.FC<Props> = ({}) => {
   const {filters, search} = useAppSelector(state => state.catalogParamsReducer);
 
   const [offset, setOffset] = React.useState(0);
-  const [products, setProducts] = React.useState<IProductEntity[]>([]);
+  const [products, setProducts] = React.useState<IProductsEntity[]>([]);
   const {data, isLoading, error, isFetching} = useGetProductsQuery({search, filters: Object.values(filters),  sortKey: 'position', sortOrder: 'ASC', offset, limit: LIMIT});
 
   useEffect(() => {
@@ -41,7 +41,7 @@ const ParamsCatalog: React.FC<Props> = ({}) => {
   return(
     <View
       className={'gap-5 py-3 px-layout h-full'}>
-      <FlashList<IProductEntity>
+      <FlashList<IProductsEntity>
         data={products}
         keyExtractor={item => item.id.toString()}
         renderItem={({item, index}) => (
@@ -50,7 +50,6 @@ const ParamsCatalog: React.FC<Props> = ({}) => {
         numColumns={2}
         scrollEnabled={true}
         showsVerticalScrollIndicator={false}
-        estimatedItemSize={230}
         onEndReached={loadMore}
         onEndReachedThreshold={0.5}
         contentContainerStyle={{paddingBottom: 16}}

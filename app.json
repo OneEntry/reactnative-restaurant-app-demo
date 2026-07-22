@@ -1,30 +1,23 @@
 {
   "expo": {
-    "name": "", 
-    "slug": "",
+    "name": "RN Restaurants",
+    "slug": "rn-restaurants",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "",
+    "scheme": "rnrestaurants",
     "userInterfaceStyle": "automatic",
-    "splash": {
-      "image": "./assets/images/background.png",
-      "resizeMode": "cover",
-      "backgroundColor": "#ffffff"
-    },
-    "newArchEnabled": true,
     "ios": {
       "googleServicesFile": "./GoogleService-Info.plist",
       "supportsTablet": false,
-      "bundleIdentifier": ""
+      "bundleIdentifier": "com.example.rnrestaurants"
     },
     "android": {
       "adaptiveIcon": {
         "foregroundImage": "./assets/images/adaptive-icon.png",
         "backgroundColor": "#ffffff"
       },
-      "edgeToEdgeEnabled": true,
-      "package": "",
+      "package": "com.example.rnrestaurants",
       "googleServicesFile": "./google-services.json"
     },
     "plugins": [
@@ -42,10 +35,9 @@
       [
         "expo-splash-screen",
         {
-          "image": "./assets/images/splash-icon.png",
-          "imageWidth": 200,
-          "resizeMode": "contain",
-          "backgroundColor": "#ffffff"
+          "image": "./assets/images/background.png",
+          "resizeMode": "cover",
+          "backgroundColor": "#000000"
         }
       ],
       [
@@ -56,7 +48,9 @@
           "defaultChannel": "default"
         }
       ],
-      "expo-font"
+      "expo-font",
+      "expo-image",
+      "expo-status-bar"
     ],
     "experiments": {
       "typedRoutes": true

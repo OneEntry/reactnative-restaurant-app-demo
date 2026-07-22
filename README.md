@@ -6,7 +6,7 @@
   OneEntry Restaurants: Booking & Delivery
 </h1>
 
-![expo](https://img.shields.io/badge/%20expo-%2053.0.7-blue) ![OneEntry](https://img.shields.io/badge/%20oneentry-%201.0.123-blue)
+![expo](https://img.shields.io/badge/%20expo-%2057.0.7-blue) ![OneEntry](https://img.shields.io/badge/%20oneentry-%201.0.155-blue)
 
 ## Table of Contents
 
@@ -81,15 +81,28 @@ Available on both Android and iOS.
 
 ### Step 1. Set Up the Project
 
-1. Open the `.env` file and fill in the required variables with your project data.
+1. **Environment variables.**
+   Copy the provided template and fill in your OneEntry credentials:
+   ```bash
+   cp .env.example .env
+   ```
+   Then open `.env` and set:
+   - `EXPO_PUBLIC_API_URL` — base URL of your OneEntry instance (e.g. `https://your-project.oneentry.cloud`).
+   - `EXPO_PUBLIC_API_KEY` — the application JWT (App token) for that instance.
 
-2. Configure push notifications:  
-   Add `google-services.json` (Android) and `GoogleService-Info.plist` (iOS) to the project root.  
-   → See detailed setup instructions in our [Push Notifications Documentation][doc-push].
+   Both values are available in the OneEntry dashboard under *Settings → API* for your project.
 
-3. Configure `app.json`:  
-   You can refer to the official Expo guide for help:  
-   https://docs.expo.dev/versions/latest/config/app/
+2. **Firebase (push notifications).**
+   Push delivery uses Firebase Cloud Messaging via `@react-native-firebase/*`. You need to provide your own Firebase project credentials — they are **not** shipped in this repo.
+
+   1. Create a Firebase project at <https://console.firebase.google.com/>.
+   2. Add an Android app (package name `com.example.rnrestaurants`, or your own — see step 3) and download `google-services.json`. Place it in the project root.
+   3. Add an iOS app (bundle identifier `com.example.rnrestaurants`, or your own) and download `GoogleService-Info.plist`. Place it in the project root.
+
+   Both files are referenced in `app.json` (`android.googleServicesFile`, `ios.googleServicesFile`) and are `.gitignore`d by default. See the [Push Notifications Documentation][doc-push] for the full Firebase / APNs setup, including certificate upload.
+
+3. **`app.json`** — optional customization.
+   Change `name`, `slug`, `scheme`, `ios.bundleIdentifier` and `android.package` to your own values before publishing. See the [Expo config reference](https://docs.expo.dev/versions/latest/config/app/) for details.
 
 ### Step 2. Install dependencies
 
@@ -165,8 +178,9 @@ This is the central hub for all documentation. Below are links to specific secti
 - Covers login, sign-up, token management, and account activation.
 
 #### Orders
-- [Orders Documentation](./documentations/OrderFlow.md)
-- Details order creation, tracking, and transaction handling.
+- [Delivery Documentation](./documentations/Delivery.md)
+- [Booking Documentation](./documentations/Booking.md)
+- Details order creation, tracking, and transaction handling for the delivery and booking flows.
 
 #### Events
 - [Events Documentation](./documentations/Events.md)

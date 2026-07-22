@@ -1,14 +1,19 @@
 import React, {useEffect} from 'react';
-import {FlatList} from 'react-native';
+import {FlatList, View} from 'react-native';
 import {useAppSelector} from '@/state/hooks';
 import CartItem from '@/components/content/delivery/cart/CartItem';
-import {useGetProductsByIdsQuery, useLazyGetProductsByIdsQuery} from '@/api';
+import {useLazyGetProductsByIdsQuery} from '@/api';
 import ProccedToOrderButton from '@/components/content/delivery/cart/ProceedToOrderButton';
+import {Paragraph} from '@/components/shared/Paragraph';
+import FlexLoader from '@/components/shared/FlexLoader';
 
 type Props = {};
 
 const CartList: React.FC<Props> = ({}) => {
   const cart = useAppSelector(state => state.userStateReducer.cart);
+  const empty_cart_text = useAppSelector(
+    state => state.systemContentReducer.content?.empty_cart_text,
+  );
   const [fetchProducts, {data, isLoading, reset}] = useLazyGetProductsByIdsQuery();
 
   useEffect(() => {
@@ -19,8 +24,18 @@ const CartList: React.FC<Props> = ({}) => {
     }
   }, [cart]);
 
-  if (!data || isLoading) {
-    return null;
+  if (!cart?.length) {
+    return (
+      <View className={'flex-1 items-center justify-center py-16'}>
+        <Paragraph size={20} color={'light'}>
+          {empty_cart_text || 'Your cart is empty'}
+        </Paragraph>
+      </View>
+    );
+  }
+
+  if (isLoading || !data) {
+    return <FlexLoader />;
   }
 
   return (

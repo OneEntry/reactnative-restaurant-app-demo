@@ -9,6 +9,7 @@ import {
 } from 'react-native';
 import {useGetFormByMarkerQuery} from '@/api';
 import {IAttributes, IError} from 'oneentry/dist/base/utils';
+import {isError} from '@/api/utils/isError';
 import {useAppDispatch, useAppSelector} from '@/state/hooks';
 import {Paragraph} from '@/components/shared/Paragraph';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
@@ -17,8 +18,7 @@ import {useFormConfig} from '@/hooks/useFormConfig';
 import {Formik, FormikProps, FormikValues} from 'formik';
 import AppButton from '@/components/shared/AppButton';
 import {IAuthFormData, ISignUpData} from 'oneentry/dist/auth-provider/authProvidersInterfaces';
-import {router} from 'expo-router';
-import {signUpUser} from '@/components/auth/sign_up/SignUpButton';
+import {Redirect, router} from 'expo-router';
 import {api} from '@/api/api';
 import {useAuth} from '@/state/contexts/AuthContext';
 
@@ -26,7 +26,8 @@ type Props = {};
 
 const CreateUserForm: React.FC<Props> = ({}) => {
   const [refreshing, setRefreshing] = useState<boolean>(false);
-  const {signIn} = useAuth();
+  const {signIn, user} = useAuth();
+  const redirectTo = useAppSelector(state => state.systemContentReducer.redirectTo);
   const {bottom} = useSafeAreaInsets();
   const {
     data: form,
@@ -34,7 +35,7 @@ const CreateUserForm: React.FC<Props> = ({}) => {
     refetch,
   } = useGetFormByMarkerQuery({marker: 'user'});
 
-  const {fields: formFields, initialValues, validationSchema} = useFormConfig(form?.attributes as IAttributes[]);
+  const {fields: formFields, initialValues, validationSchema} = useFormConfig(form?.attributes as unknown as IAttributes[]);
   const formikRef = useRef<FormikProps<FormikValues>>(null);
 
   const {sign_in_title, sign_up_text} = useAppSelector(
@@ -62,21 +63,27 @@ const CreateUserForm: React.FC<Props> = ({}) => {
       .map((item) => ({value: item.value, marker: item.marker}));
     const extraData = values.filter(item => !authMarkers.includes(item.marker));
 
+    // Use the phone the user actually typed. Sending the hardcoded "+19999999999"
+    // placeholder tied every account to an unusable SMS destination.
+    const emailValue = authData.find(item => item.marker === 'email')?.value as string | undefined;
+    const phoneValue = values.find(item => item.marker === 'phone')?.value as string | undefined;
+    const normalizedPhone = phoneValue?.toString().trim();
+
     const data: ISignUpData = {
       authData,
       formData: extraData,
       formIdentifier: 'user',
       notificationData: {
-        email: authData.find(item => item.marker === 'email')?.value || '',
-        phonePush: [],
-        phoneSMS: '+19999999999',
+        email: emailValue || '',
+        phonePush: normalizedPhone ? [normalizedPhone] : [],
+        phoneSMS: normalizedPhone || '',
       },
     }
     try {
       const registration = await api.AuthProvider.signUp('email', data, 'en_US');
 
-      if (!registration || (registration as IError)?.statusCode >= 400) {
-        throw new Error((registration as IError).message);
+      if (!registration || isError(registration)) {
+        throw new Error((registration as IError | undefined)?.message ?? 'Sign up failed');
       }
 
       const password = authData.find(item => item.marker === 'password')?.value as string;
@@ -84,15 +91,12 @@ const CreateUserForm: React.FC<Props> = ({}) => {
       if (registration.isActive) {
         signIn({
           authData: [
-            {
-              marker: 'email',
-              value: registration.identifier as string,
-            },
-            {
-              marker: 'password',
-              value: password,
-            },
+            {marker: 'email', value: registration.identifier as string},
+            {marker: 'password', value: password},
           ],
+        }).catch(err => {
+          Alert.alert('Account created but auto-login failed — please sign in.');
+          console.warn('auto-signin failed', err);
         });
       }
 
@@ -115,6 +119,15 @@ const CreateUserForm: React.FC<Props> = ({}) => {
     return null;
   }
 
+  // After signUp → signIn succeeds, `user` is populated by AuthContext but this screen
+  // has no built-in redirect — mirror SignInButton's pattern so the user lands on the app.
+  if (user) {
+    return (
+      // @ts-ignore
+      <Redirect href={redirectTo || '/(delivery)/menu'} withAnchor />
+    );
+  }
+
   return (
     <ScrollView
       showsVerticalScrollIndicator={false}
@@ -130,41 +143,59 @@ const CreateUserForm: React.FC<Props> = ({}) => {
           initialValues={initialValues}
           validationSchema={validationSchema}
           onSubmit={async(values) => {
+            // Skip the confirm-only `repeat_password` field and any empty values.
+            // `email_notifications` is a CMS marker for notification-channel data
+            // (the SDK expects it in `notificationData`, not `formData`) — dropped here.
             const formatted = Object.entries(formFields)
-              .filter(([marker]) => marker === 'email_notifications' || marker !== 'repeat_password' && Boolean(values[marker]))
+              .filter(([marker]) => (
+                marker !== 'repeat_password'
+                && marker !== 'email_notifications'
+                && values[marker] != null
+                && values[marker] !== ''
+              ))
               .map(([marker, {type}]) => ({
-              marker,
-              type,
-              value: marker === 'email_notifications' ? values['email'] : values[marker],
-            }));
+                marker,
+                type,
+                value: values[marker],
+              }));
             return await onSubmit(formatted);
           }}
         >
           {({ handleChange, handleBlur, handleSubmit, values, errors, touched, isSubmitting, isValid, dirty }) => (
             <>
-              {Object.entries(formFields).map(([marker, {label, placeholder}], index) => (
-                <View key={marker + index}>
-                  {marker !== 'email_notifications' && (
+              {Object.entries(formFields).map(([marker, {title, placeholder}], index) => {
+                if (marker === 'email_notifications') return null;
+                const isPassword = marker === 'password' || marker === 'repeat_password';
+                return (
+                  <View key={marker + index}>
                     <View style={{ marginBottom: 12 }}>
                       <CustomInput
-                        title={label}
+                        title={title}
                         errorMessage={touched[marker] && errors[marker] ? errors[marker] as string : ''}
                         placeholder={placeholder}
                         value={values[marker]}
                         onChangeText={handleChange(marker)}
                         onBlur={handleBlur(marker)}
-                        secureTextEntry={marker === 'password' || marker === 'repeat_password'}
+                        secureTextEntry={isPassword}
                         autoCapitalize={marker === 'email' ? 'none' : 'sentences'}
+                        // Disable iOS Strong Password / AutoFill overlay — otherwise iOS
+                        // floats a suggestion sheet that visually covers the repeat-password
+                        // field and the submit button, and it prefills without user intent.
+                        autoComplete={isPassword ? 'off' : undefined}
+                        textContentType={isPassword ? 'oneTimeCode' : 'none'}
+                        passwordRules={isPassword ? '' : undefined}
+                        importantForAutofill={isPassword ? 'no' : undefined}
+                        spellCheck={isPassword ? false : undefined}
                       />
                     </View>
-                  )}
-                </View>
-              ))}
+                  </View>
+                );
+              })}
                 <AppButton
-                  onPress={handleSubmit}
+                  onPress={() => handleSubmit()}
                   title={sign_up_text}
                   isLoading={isSubmitting}
-                  disabled={isValid && !dirty}
+                  disabled={!isValid || !dirty}
                 />
             </>
           )}

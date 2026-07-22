@@ -1,9 +1,10 @@
-import React, {useEffect} from 'react';
+import React from 'react';
 import {FlatList, View} from 'react-native';
 import {Paragraph} from '@/components/shared/Paragraph';
 import {useGetUserOrdersQuery} from '@/api';
 import UserOrderCard from '@/components/content/delivery/OrdersModal/UserOrderCard';
 import useOrderSocket from '@/hooks/useOrderSocket';
+import useAuthErrorHandler from '@/hooks/useAuthErrorHandler';
 
 type Props = {};
 
@@ -12,12 +13,8 @@ const OrdersModal: React.FC<Props> = ({}) => {
     marker: 'delivery_order',
   });
   useOrderSocket({refetch});
+  useAuthErrorHandler(error);
   const products = data?.items;
-
-  useEffect(() => {
-    if (error) {
-    }
-  }, [error]);
 
   return (
     <View className={'gap-3'}>

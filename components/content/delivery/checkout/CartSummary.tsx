@@ -3,6 +3,7 @@ import {View} from 'react-native';
 import {Paragraph} from '@/components/shared/Paragraph';
 import {useAppSelector} from '@/state/hooks';
 import Price from '@/components/shared/Price';
+import {getStringAttr} from '@/utils/attrs';
 
 type Props = {};
 
@@ -19,7 +20,7 @@ const CartSummary: React.FC<Props> = ({}) => {
         {subtotal_text}: $ {cartTotal}
       </Paragraph>
       <Paragraph size={14} weight={'400'} color={'primary'}>
-        {delivery_text}: <Price color={'primary'} price={delivery?.price || 0} currency={delivery?.attributeValues?.currency?.value} />
+        {delivery_text}: <Price color={'primary'} price={delivery?.price || 0} currency={getStringAttr(delivery, 'currency')} />
       </Paragraph>
       <Paragraph size={14} weight={'400'} color={'white'}>
         {total_amount_text}: $ {(cartTotal || 0) + (delivery?.price || 0)}

@@ -1,4 +1,4 @@
-import React, {useMemo} from 'react';
+import React from 'react';
 import {TouchableOpacity, View} from 'react-native';
 import CustomImage from '@/components/shared/CustomImage';
 import {Paragraph} from '@/components/shared/Paragraph';
@@ -11,9 +11,9 @@ type Props = {
   value: string;
 };
 
-function getRandomBetween40And50() {
-  return Math.floor(Math.random() * (50 - 40 + 1)) + 40;
-}
+// Fixed ASAP interval — matches the nextjs mirror (ASAP_INTERVAL_MIN = 45).
+// Previously randomised per render, which surfaced as fake data to the user.
+const ASAP_INTERVAL_MIN = 45;
 
 const SelectTimeForOrder: React.FC<Props> = ({onChange, value}) => {
   const {time_text, by_the_time, as_soon_as_possible} = useAppSelector(
@@ -34,9 +34,6 @@ const SelectTimeForOrder: React.FC<Props> = ({onChange, value}) => {
 
     setSelectedOption(option);
   };
-  const randomTime = useMemo(() => {
-    return getRandomBetween40And50();
-  }, []);
 
   return (
     <View className={'gap-1'}>
@@ -58,7 +55,7 @@ const SelectTimeForOrder: React.FC<Props> = ({onChange, value}) => {
             className={`w-4 h-4 rounded-full ${selectedOption === 'asap' ? 'bg-primary' : 'border-white bg-transparent border-sm'}`}
           />
           <Paragraph color={'white'} size={16} weight={'400'}>
-            {as_soon_as_possible} (~{randomTime} min)
+            {as_soon_as_possible} (~{ASAP_INTERVAL_MIN} min)
           </Paragraph>
         </TouchableOpacity>
         <TouchableOpacity
