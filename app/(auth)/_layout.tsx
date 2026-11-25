@@ -14,7 +14,6 @@ const AuthLayout: React.FC = ({}) => {
 
   return (
     <Stack
-      initialRouteName={'index'}
       screenOptions={{
         header: props => <CustomHeader isAuth={true} {...props} />,
         headerTransparent: true,

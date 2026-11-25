@@ -1,6 +1,7 @@
 import React, {useState} from 'react';
-import Carousel, {
-  ICarouselInstance,
+import {
+  Carousel,
+  type CarouselRef,
   Pagination,
 } from 'react-native-reanimated-carousel';
 import {TouchableOpacity, View} from 'react-native';
@@ -19,7 +20,7 @@ type Props = {
 };
 
 const DishReviews: React.FC<Props> = ({productId}) => {
-  const ref = React.useRef<ICarouselInstance>(null);
+  const ref = React.useRef<CarouselRef>(null);
   const progress = useSharedValue<number>(0);
   const {rating_text} = useAppSelector(
     state => state.systemContentReducer.content,
@@ -32,7 +33,7 @@ const DishReviews: React.FC<Props> = ({productId}) => {
   );
 
   const onPressPagination = (index: number) => {
-    ref.current?.scrollTo({count: index - progress.get(), animated: true});
+    ref.current?.scrollTo({index, animated: true});
   };
 
   if (!productId) return null;
@@ -57,18 +58,18 @@ const DishReviews: React.FC<Props> = ({productId}) => {
         <>
           <Carousel
             ref={ref}
-            width={layoutWidth}
-            height={110}
+            style={{width: layoutWidth, height: 110}}
             data={reviews!}
-            onProgressChange={progress}
+            loop
+            progress={progress}
             renderItem={({item}) => <Review review={item} />}
           />
-          <Pagination.Basic
+          <Pagination
             progress={progress}
-            data={reviews!}
+            count={reviews!.length}
             dotStyle={{backgroundColor: 'rgba(255,255,255,1)', borderRadius: 50}}
             activeDotStyle={{backgroundColor: Colors.primary, borderRadius: 50}}
-            containerStyle={{gap: 5, marginTop: 10}}
+            containerStyle={{gap: 5, marginTop: 10, alignSelf: 'center'}}
             onPress={onPressPagination}
           />
         </>

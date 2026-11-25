@@ -3,7 +3,7 @@ import {View} from 'react-native';
 import {useGetPagesByUrlsQuery} from '@/api';
 import {addUniqueRestaurants, selectRestaurantById} from '@/state/reducers/restaurantsSlice';
 import {useAppDispatch, useAppSelector} from '@/state/hooks';
-import Carousel, {ICarouselInstance, Pagination} from 'react-native-reanimated-carousel';
+import {Carousel, type CarouselRef, Pagination} from 'react-native-reanimated-carousel';
 import {layoutWidth, screenWidth} from '@/constants/sizes';
 import {Colors} from '@/constants/Colors';
 import {useSharedValue} from 'react-native-reanimated';
@@ -23,14 +23,11 @@ const RestaurantInfo: React.FC<Props> = ({selectedRestaurant}) => {
   const {info_text} = useAppSelector(state => state.systemContentReducer.content);
   const {top} = useSafeAreaInsets();
 
-  const ref = React.useRef<ICarouselInstance>(null);
+  const ref = React.useRef<CarouselRef>(null);
   const progress = useSharedValue<number>(0);
 
   const onPressPagination = (index: number) => {
-    ref.current?.scrollTo({
-      count: index - progress.get(),
-      animated: true,
-    });
+    ref.current?.scrollTo({index, animated: true});
   };
 
   const restaurantData = selected || data?.[0];
@@ -49,19 +46,19 @@ const RestaurantInfo: React.FC<Props> = ({selectedRestaurant}) => {
       <View className={'mb-4'}>
         <Carousel
           ref={ref}
-          width={screenWidth}
-          height={280 + top}
+          style={{width: screenWidth, height: 280 + top}}
           data={photos}
-          onProgressChange={progress}
+          loop
+          progress={progress}
           renderItem={({item}) => <CustomImage width={screenWidth} height={280 + top} source={item?.downloadLink} />}
         />
 
-        <Pagination.Basic
+        <Pagination
           progress={progress}
-          data={photos}
+          count={photos.length}
           dotStyle={{backgroundColor: 'rgba(255,255,255,1)', borderRadius: 50}}
           activeDotStyle={{backgroundColor: Colors.primary, borderRadius: 50}}
-          containerStyle={{gap: 5}}
+          containerStyle={{gap: 5, alignSelf: 'center'}}
           onPress={onPressPagination}
         />
       </View>

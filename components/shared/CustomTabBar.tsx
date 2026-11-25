@@ -1,8 +1,8 @@
 import React, {useEffect} from 'react';
-import {View, Dimensions, ImageBackground} from 'react-native';
+import {View, Dimensions, ImageBackground, type ViewProps} from 'react-native';
 import Svg, {Path} from 'react-native-svg';
 import {BlurView} from 'expo-blur';
-import MaskedView from '@react-native-masked-view/masked-view';
+import RNMaskedView from '@react-native-masked-view/masked-view';
 import {HapticTab} from '@/components/shared/HapticTab';
 import {hideModal, showModal} from '@/components/shared/GlobalModalPortal';
 import {Colors} from '@/constants/Colors';
@@ -19,6 +19,12 @@ import * as Haptics from 'expo-haptics';
 import BookingOrdersContent from '@/components/content/booking/BookingOrdersContent';
 import {addRedirectTo} from '@/state/reducers/systemContentSlice';
 import {findFirstImageDownloadLink, getImageDownloadLink} from '@/utils/attrs';
+
+// masked-view 0.3.2 types extend RN's `NativeMethods`, which RN 0.88 no longer exports —
+// the class stops being a valid JSX type. Same runtime component, re-typed by its props.
+const MaskedView = RNMaskedView as unknown as React.ComponentType<
+  ViewProps & {maskElement: React.ReactElement; androidRenderingMode?: 'software' | 'hardware'}
+>;
 
 const {width} = Dimensions.get('screen');
 const height = 76;

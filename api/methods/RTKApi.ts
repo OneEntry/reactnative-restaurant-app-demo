@@ -153,6 +153,9 @@ export const RTKApi = createApi({
           // and merge results deduped by id — mirrors the strategy in nextjs-restaurant.
           const byMarker = new Map<string, IFilterParams[]>();
           for (const f of filters ?? []) {
+            // SDK ≥ 1.0.186: attributeMarker is optional (status-only filters have none) —
+            // such filters are never fanned out and stay in `otherFilters`.
+            if (!f.attributeMarker) continue;
             const list = byMarker.get(f.attributeMarker) ?? [];
             list.push(f);
             byMarker.set(f.attributeMarker, list);

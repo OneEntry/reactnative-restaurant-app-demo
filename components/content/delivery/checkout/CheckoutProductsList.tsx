@@ -1,4 +1,4 @@
-import React, {useEffect} from 'react';
+import React, {useEffect, useMemo} from 'react';
 import {useAppDispatch, useAppSelector} from '@/state/hooks';
 import {useGetProductsByIdsQuery} from '@/api';
 import {FlatList, View} from 'react-native';
@@ -16,16 +16,19 @@ const CheckoutProductsList: React.FC<Props> = ({}) => {
     ids: cart.map(i => i.id),
   });
 
+  // `/products/ids` returns products sorted by id, not in the requested order — pair by id.
+  const byId = useMemo(() => new Map((data ?? []).map(p => [p.id, p])), [data]);
+
   useEffect(() => {
     if (data?.[0]) {
-      const cartTotal = data.reduce(
-        (acc, item, index) => acc + (item?.price || 0) * cart[index]?.quantity,
+      const cartTotal = cart.reduce(
+        (acc, item) => acc + (byId.get(item.id)?.price || 0) * item.quantity,
         0,
       );
       dispatch(setCartTotal(cartTotal));
       dispatch(setCurrency((data[0]?.attributeValues?.currency?.value as string | undefined) ?? ''));
     }
-  }, [data]);
+  }, [data, byId, cart]);
 
   if (!cart?.length) {
     return <Redirect href={'/(delivery)/menu'} />
@@ -39,9 +42,10 @@ const CheckoutProductsList: React.FC<Props> = ({}) => {
       <FlatList
         data={cart}
         contentContainerStyle={{gap: 20}}
-        renderItem={({item, index}) => (
+        keyExtractor={item => String(item.id)}
+        renderItem={({item}) => (
           <CheckoutProductCard
-            product={data[index]}
+            product={byId.get(item.id)}
             initialCount={item.quantity}
           />
         )}

@@ -3,7 +3,7 @@ import {View} from 'react-native';
 import {Paragraph} from '@/components/shared/Paragraph';
 import {useGetBlockByMarkerQuery, useGetNestedPagesQuery} from '@/api';
 import BlogCard from '@/components/content/delivery/menu/BlogCard';
-import Carousel, {ICarouselInstance, Pagination} from 'react-native-reanimated-carousel';
+import {Carousel, type CarouselRef, Pagination} from 'react-native-reanimated-carousel';
 import {useSharedValue} from 'react-native-reanimated';
 import {layoutWidth} from '@/constants/sizes';
 import {Colors} from '@/constants/Colors';
@@ -26,14 +26,11 @@ const ActionsBlock: React.FC<Props> = ({marker}) => {
     return [...pages].sort((a, b) => (a.position ?? 0) - (b.position ?? 0));
   }, [pages]);
 
-  const ref = useRef<ICarouselInstance>(null);
+  const ref = useRef<CarouselRef>(null);
   const progress = useSharedValue<number>(0);
 
   const onPressPagination = (index: number) => {
-    ref.current?.scrollTo({
-      count: index - progress.get(),
-      animated: true,
-    });
+    ref.current?.scrollTo({index, animated: true});
   };
 
   if (bannerPages.length === 0) return null;
@@ -48,22 +45,21 @@ const ActionsBlock: React.FC<Props> = ({marker}) => {
       <View>
         <Carousel
           ref={ref}
-          width={layoutWidth}
-          height={SLIDE_HEIGHT}
+          style={{width: layoutWidth, height: SLIDE_HEIGHT}}
           data={bannerPages}
           loop={bannerPages.length > 1}
-          autoPlay={bannerPages.length > 1}
-          autoPlayInterval={AUTOPLAY_INTERVAL}
-          onProgressChange={progress}
+          autoplay={bannerPages.length > 1}
+          autoplayInterval={AUTOPLAY_INTERVAL}
+          progress={progress}
           renderItem={({item}) => <BlogCard id={item.id} />}
         />
         {bannerPages.length > 1 && (
-          <Pagination.Basic
+          <Pagination
             progress={progress}
-            data={bannerPages}
+            count={bannerPages.length}
             dotStyle={{backgroundColor: 'rgba(255,255,255,0.5)', borderRadius: 50, width: 8, height: 8}}
             activeDotStyle={{backgroundColor: Colors.primary, borderRadius: 50, width: 24, height: 8}}
-            containerStyle={{gap: 6, marginTop: 12}}
+            containerStyle={{gap: 6, marginTop: 12, alignSelf: 'center'}}
             onPress={onPressPagination}
           />
         )}

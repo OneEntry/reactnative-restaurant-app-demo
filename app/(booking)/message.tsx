@@ -39,10 +39,10 @@ const Message: React.FC<Props> = ({}) => {
         {id: parseInt(params.paymentId as string)},
         false,
       ).unwrap();
-      if (res) {
-        setFallbackOrderId(res?.orderId);
-        // @ts-ignore
-        getOrder({marker: 'booking_order', id: res?.orderId});
+      // orderId is null for subscription sessions (SDK ≥ 1.0.186) — nothing to show then.
+      if (res && res.orderId != null) {
+        setFallbackOrderId(res.orderId);
+        getOrder({marker: 'booking_order', id: res.orderId});
       }
     })();
   }, [user]);

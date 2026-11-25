@@ -2,6 +2,7 @@ import React, {FunctionComponent, ReactNode, Ref, RefObject} from 'react';
 import {
   TextInput,
   TextInputProps,
+  type TextInputInstance,
   View,
   StyleSheet,
   TouchableOpacity,
@@ -41,7 +42,7 @@ type Props = {
   Icon?: ReactNode;
   errorMessage?: string;
   type?: 'normal' | 'compact';
-  ref?: RefObject<TextInput | null>;
+  ref?: RefObject<TextInputInstance | null>;
 } & TextInputProps;
 
 const CustomInput: React.FC<Props> = ({

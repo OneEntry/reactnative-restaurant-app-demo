@@ -28,7 +28,11 @@
         "expo-build-properties",
         {
           "ios": {
-            "useFrameworks": "static"
+            "useFrameworks": "dynamic"
+          },
+          "android": {
+            "enableMinifyInReleaseBuilds": false,
+            "enableShrinkResourcesInReleaseBuilds": false
           }
         }
       ],
@@ -37,6 +41,7 @@
         {
           "image": "./assets/images/background.png",
           "resizeMode": "cover",
+          "enableFullScreenImage_legacy": true,
           "backgroundColor": "#000000"
         }
       ],
@@ -48,6 +53,7 @@
           "defaultChannel": "default"
         }
       ],
+      "./plugins/withFirebaseManifestFix",
       "expo-font",
       "expo-image",
       "expo-status-bar"

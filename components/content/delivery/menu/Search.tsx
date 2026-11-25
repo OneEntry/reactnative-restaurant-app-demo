@@ -1,5 +1,5 @@
 import React from 'react';
-import {Pressable, TextInput, View} from 'react-native';
+import {Pressable, TextInput, type TextInputInstance, View} from 'react-native';
 import CustomImage from '@/components/shared/CustomImage';
 import {useAppDispatch, useAppSelector} from '@/state/hooks';
 import {Colors} from '@/constants/Colors';
@@ -11,7 +11,7 @@ const Search: React.FC<Props> = ({}) => {
   const {search_text} = useAppSelector(
     state => state.systemContentReducer.content,
   );
-  const inputRef = React.useRef<TextInput>(null);
+  const inputRef = React.useRef<TextInputInstance>(null);
   const dispatch = useAppDispatch();
   const search = useAppSelector(state => state.catalogParamsReducer.search);
 

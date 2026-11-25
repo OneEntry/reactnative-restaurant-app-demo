@@ -71,7 +71,9 @@ const CreateUserForm: React.FC<Props> = ({}) => {
 
     const data: ISignUpData = {
       authData,
-      formData: extraData,
+      // SDK ≥ 1.0.186 types formData as FormDataType[]; the interface IAuthFormData has no
+      // index signature, a plain object copy of the same fields does.
+      formData: extraData.map(item => ({...item})),
       formIdentifier: 'user',
       notificationData: {
         email: emailValue || '',

@@ -1,5 +1,5 @@
 import React, {Dispatch, useRef, useState} from 'react';
-import {Keyboard, Pressable, TextInput, View} from 'react-native';
+import {Keyboard, Pressable, TextInput, type TextInputInstance, View} from 'react-native';
 import CustomInput, {InputValue} from '@/components/shared/CustomInput';
 import {Paragraph} from '@/components/shared/Paragraph';
 import {useAppSelector} from '@/state/hooks';
@@ -17,7 +17,7 @@ const SignInForm: React.FC<Props> = ({login, setLogin, setPass, pass}) => {
     state => state.systemContentReducer.content,
   );
   const [visible, setVisible] = useState<boolean>(false);
-  const passwordInputRef = useRef<TextInput>(null);
+  const passwordInputRef = useRef<TextInputInstance>(null);
 
   const {password_input_title_text} = useAppSelector(
     state => state.systemContentReducer.content,

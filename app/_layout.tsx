@@ -65,12 +65,7 @@ function RootLayoutNav() {
       <Stack.Screen name="(auth)" />
       <Stack.Screen name="(delivery)" />
       <Stack.Screen name="+not-found" />
-      <Stack.Screen
-        name="stripe_payment"
-        initialParams={{
-          formData: {},
-        }}
-      />
+      <Stack.Screen name="stripe_payment" />
     </Stack>
   );
 }
